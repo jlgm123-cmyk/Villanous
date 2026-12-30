@@ -26,7 +26,7 @@ export function RulesGuideModal({
       role="dialog"
       aria-modal="true"
       aria-label="Guía de Villainous"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
     >
       <div className="w-full max-w-3xl max-h-[88vh] overflow-y-auto villain-scroll rounded-xl bg-[#181320] border border-[#C8A253]/45 shadow-2xl p-6 space-y-5">
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
@@ -75,12 +75,13 @@ export function RulesGuideModal({
           </div>
         </div>
 
-        {/* Official Starting Power Rule (2-4 Players) */}
+        {/* Official Starting Power Rule (2-6 Players) */}
         <div className="rounded-lg bg-[#1E1729] border border-[#C8A253]/28 px-4 py-3 text-xs text-[#D6CCB8] leading-relaxed">
-          <span className="font-display font-bold text-[#F0C45A]">Poder inicial oficial (2 a 4 jugadores): </span>
+          <span className="font-display font-bold text-[#F0C45A]">Poder inicial oficial (2 a 6 jugadores): </span>
           El 1.er jugador comienza con <strong className="text-[#FAF2E1]">0 de Poder</strong>, el 2.º
-          jugador con <strong className="text-[#FAF2E1]">1 de Poder</strong>, y el 3.er y 4.º jugador
-          con <strong className="text-[#FAF2E1]">2 de Poder</strong> para equilibrar el orden de turno.
+          jugador con <strong className="text-[#FAF2E1]">1 de Poder</strong>, el 3.er y 4.º jugador
+          con <strong className="text-[#FAF2E1]">2 de Poder</strong>, y el 5.º y 6.º jugador con{' '}
+          <strong className="text-[#FAF2E1]">3 de Poder</strong> para equilibrar el orden de turno.
         </div>
 
         {/* Focused Villain Tips */}
@@ -178,7 +179,7 @@ export function CardInspectModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Detalle de ${cardName}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
       onClick={onClose}
     >
       <div
@@ -407,7 +408,7 @@ export function DeckGalleryModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Cartas y descartes ${deVillano(def.name)}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
       onClick={onClose}
     >
       <div
@@ -754,7 +755,7 @@ export function OpponentFateRevealModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Destino jugado: ${card.name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
       onClick={onDismiss}
     >
       <div
@@ -803,7 +804,7 @@ export function PauseModal({
       role="dialog"
       aria-modal="true"
       aria-label="Juego en Pausa"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
     >
       <div className="w-full max-w-sm rounded-xl bg-[#191422] border border-[#C8A253]/50 shadow-2xl p-6 text-center space-y-5">
         <div>
@@ -857,7 +858,7 @@ export function LocalHandoffModal({
       role="dialog"
       aria-modal="true"
       aria-label="Cambio de turno"
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#0D0A12]/95"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#0D0A12]/95"
     >
       <div className="w-full max-w-md rounded-xl bg-[#1A1424] border border-[#C8A253]/50 p-6 text-center space-y-4 shadow-2xl">
         <div className="relative h-36 flex items-center justify-center">
@@ -920,7 +921,7 @@ export function GameOverModal({
       role="dialog"
       aria-modal="true"
       aria-label="Fin de la partida"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/82"
     >
       <div className="w-full max-w-lg rounded-xl bg-[#181321] border-2 border-[#D4A64A]/70 shadow-2xl p-6 text-center space-y-5">
         <div className="flex flex-col items-center gap-3">

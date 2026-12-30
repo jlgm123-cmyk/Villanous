@@ -1,3 +1,4 @@
+import { pluralize } from '../game/spanish';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   getBindingContractTargetLocIdx,
@@ -1354,7 +1355,7 @@ export function FateCardView({
               {(card.lotsoStrengthTokens ?? 0) > 0 && (
                 <div
                   className="pointer-events-none absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded bg-[#7F1D1D]/95 border border-[#FCA5A5] text-[#FEE2E2] text-[9px] font-bold tabular-nums shadow"
-                  title={`${card.lotsoStrengthTokens} ficha(s) de reducción de Fuerza`}
+                  title={`${pluralize(card.lotsoStrengthTokens ?? 0, 'ficha', 'fichas')} de reducción de Fuerza`}
                 >
                   -{card.lotsoStrengthTokens}
                 </div>

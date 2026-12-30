@@ -64,7 +64,7 @@ import {
   hasOogieSallyInRealm,
   isOogieJackInPlay,
 } from '../game/engine';
-import { deVillano } from '../game/spanish';
+import { pluralize,  deVillano } from '../game/spanish';
 import { ACTION_META, ASSETS, PETE_GOAL_DEFS, VILLAINS } from '../game/villains';
 import type {
   ActionSlot,
@@ -1072,7 +1072,7 @@ export function RealmBoard({
   return (
     <section
       aria-label={`Tablero del Reino ${deVillano(villainDef.name)}`}
-      className="w-full max-w-[1440px] mx-auto px-3 md:px-5 py-2 flex-1 flex flex-col justify-center"
+      className="w-full max-w-[1100px] 2xl:max-w-[1360px] mx-auto px-3 md:px-4 py-1 flex-1 flex flex-col justify-center"
     >
       {/* Contextual Turn Guidance Bar */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-[#171220]/90 border border-[#C8A253]/28">
@@ -1522,7 +1522,7 @@ export function RealmBoard({
                 </button>
                 <span className="text-[11px] font-semibold text-[#E9D5FF]">
                   {inRealm > 0
-                    ? `${inRealm} Transformación(es) de Merlín en juego`
+                    ? `${pluralize(inRealm, 'Transformación', 'Transformaciones')} de Merlín en juego`
                     : 'Sin Merlín en juego'}
                 </span>
               </>
@@ -1742,7 +1742,7 @@ export function RealmBoard({
                   }`}
                 >
                   {sandy
-                    ? `Santa Clavos Prisionero · Impostores: ${impostors}/4`
+                    ? `Santa Atroz Prisionero · Impostores: ${impostors}/4`
                     : jackOut
                       ? 'Jack Skellington en el Reino — ¡Derrótalo para ganar!'
                       : 'Impostores completos'}
@@ -2191,7 +2191,7 @@ export function RealmBoard({
                                         }}
                                       />
                                       {isHeroSelected && (
-                                        <span className="pointer-events-none absolute -top-2 right-0 z-50 px-1.5 py-0.5 rounded bg-rose-500 text-white font-display text-[8.5px] font-bold uppercase shadow">
+                                        <span className="pointer-events-none absolute -top-2 right-0 z-20 px-1.5 py-0.5 rounded bg-rose-500 text-white font-display text-[8.5px] font-bold uppercase shadow">
                                           Objetivo
                                         </span>
                                       )}
@@ -2200,7 +2200,7 @@ export function RealmBoard({
                                 })}
                               </div>
                               {loc.heroes.length > (synBlockingHere ? 2 : 3) && (
-                                <div className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 text-center text-[9.5px] font-bold bg-[#F3EBDA] text-[#3B2B18] border border-[#C7A972] rounded px-1.5 py-0.5 shadow whitespace-nowrap z-50">
+                                <div className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 text-center text-[9.5px] font-bold bg-[#F3EBDA] text-[#3B2B18] border border-[#C7A972] rounded px-1.5 py-0.5 shadow whitespace-nowrap z-20">
                                   +{loc.heroes.length - (synBlockingHere ? 2 : 3)} más
                                 </div>
                               )}
@@ -2286,7 +2286,7 @@ export function RealmBoard({
                           ) : null}
                         </div>
 
-                        {/* Oogie Boogie: Santa Clavos Prisionero + Impostores junto a la Guarida */}
+                        {/* Oogie Boogie: Santa Atroz Prisionero + Impostores junto a la Guarida */}
                         {player.villainId === 'oogie_boogie' &&
                           idx === 3 &&
                           player.oogieSandyClawsInPlay !== false && (() => {
@@ -2294,18 +2294,18 @@ export function RealmBoard({
                             return (
                               <div
                                 data-testid="oogie-sandy-claws-tile"
-                                title={`Santa Clavos Prisionero (${impCount}/4 Impostores colocados)`}
+                                title={`Santa Atroz Prisionero (${impCount}/4 Impostores colocados)`}
                                 className="pointer-events-none absolute bottom-[2%] right-[3%] z-30 flex items-center gap-1.5 px-1.5 py-1 rounded-md border border-[#A3E635]/80 bg-[#14200C]/95 shadow-[0_4px_14px_rgba(0,0,0,0.85)]"
                               >
                                 <img
                                   src={ASSETS.oogieSandyClawsTile}
-                                  alt="Santa Clavos"
+                                  alt="Santa Atroz"
                                   referrerPolicy="no-referrer"
                                   className="w-6 h-8 rounded-[3px] object-cover border border-[#A3E635]/50 shrink-0"
                                 />
                                 <div className="leading-tight">
                                   <div className="text-[8.5px] font-display font-bold text-[#ECFCCB] whitespace-nowrap">
-                                    Santa Clavos
+                                    Santa Atroz
                                   </div>
                                   <div className="text-[9px] font-bold text-[#A3E635] tabular-nums whitespace-nowrap">
                                     Impostores {impCount}/4
@@ -2342,7 +2342,7 @@ export function RealmBoard({
                           return (
                             <div
                               data-testid={`yzma-fate-deck-${idx}`}
-                              title={`Mazo de Destino en ${loc.name}: ${yDeck.length} carta(s)`}
+                              title={`Mazo de Destino en ${loc.name}: ${pluralize(yDeck.length, 'carta', 'cartas')}`}
                               className="pointer-events-none absolute bottom-[0.6%] left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 rounded-t-md bg-[#1D0B28]/92 border border-[#E5B9FF]/65 border-b-0 text-[#F5E8FF] font-display text-[9px] lg:text-[10.5px] font-bold tabular-nums whitespace-nowrap shadow"
                             >
                               Destino: {yDeck.length}

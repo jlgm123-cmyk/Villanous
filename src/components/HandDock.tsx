@@ -82,9 +82,9 @@ export function HandDock({
   return (
     <section
       aria-label="Mano de cartas y acciones de turno"
-      className="relative z-20 w-full bg-[#14101B]/96 border-t border-[#C8A253]/30 px-3 py-2.5 md:px-5"
+      className="relative z-20 w-full bg-[#14101B]/96 border-t border-[#C8A253]/30 px-3 py-1.5 md:px-4"
     >
-      <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+      <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
         {/* Left: Physical Stacked Villain & Fate Card Decks + Objective Progress */}
         <div className="md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 rounded-lg bg-[#1A1524] border border-[#C8A253]/25 p-2.5">
           {/* Two Physical Tabletop Deck Card-Backs */}
@@ -428,7 +428,7 @@ export function HandDock({
               return (
                 <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#A3E635] tabular-nums">
                   <span className="truncate">
-                    {jackOut ? 'Jack Skellington' : 'Santa Clavos'}
+                    {jackOut ? 'Jack Skellington' : 'Santa Atroz'}
                     {helloPen > 0 ? ` (-${helloPen})` : ''}
                   </span>
                   <strong className={jackOut ? 'text-[#FDE68A]' : 'text-[#FAF0D4]'}>
@@ -441,13 +441,19 @@ export function HandDock({
         </div>
 
         {/* Center: 4 Authentic Physical Villain Hand Cards */}
-        <div className="md:col-span-6 lg:col-span-7 flex flex-col gap-1.5">
+        <div
+          className={`md:col-span-6 lg:col-span-7 flex flex-col gap-1 rounded-lg transition-all ${
+            isSelectingCardToPlay
+              ? 'ring-2 ring-[#F5CE6B] bg-[#241B30]/75 p-1.5 shadow-[0_0_20px_rgba(245,206,107,0.28)]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between px-0.5 text-[11px] text-[#B8ACBF]">
-            <span>
-              Tu Mano ({humanPlayer.hand.length}/4)
+            <span className="flex items-center gap-2">
+              <span>Tu Mano ({humanPlayer.hand.length}/4)</span>
               {isSelectingCardToPlay && (
-                <span className="ml-2 text-[#F3CA68] font-semibold">
-                  · Elige una carta para jugar
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F5CE6B] text-[#140F1A] font-display text-[10px] font-extrabold uppercase tracking-wider animate-pulse">
+                  Elige una carta resaltada para jugar
                 </span>
               )}
             </span>
@@ -498,7 +504,7 @@ export function HandDock({
                       onClick={() => onCardClick(card)}
                     />
                     {isSelectedForDiscard && (
-                      <span className="pointer-events-none absolute -top-2 right-1 z-30 px-1.5 py-0.5 rounded bg-rose-500 text-white font-display text-[9px] font-bold uppercase tracking-wider shadow">
+                      <span className="pointer-events-none absolute -top-2 right-1 z-20 px-1.5 py-0.5 rounded bg-rose-500 text-white font-display text-[9px] font-bold uppercase tracking-wider shadow">
                         Descartar
                       </span>
                     )}
@@ -526,7 +532,7 @@ export function HandDock({
             <ul
               ref={chronicleListRef}
               data-testid="chronicle-list"
-              className="space-y-1.5 h-[168px] max-h-[168px] overflow-y-auto villain-scroll pr-1"
+              className="space-y-1.5 h-[118px] max-h-[118px] overflow-y-auto villain-scroll pr-1"
               aria-live="polite"
             >
               {chronicleEntries.map((entry) => {

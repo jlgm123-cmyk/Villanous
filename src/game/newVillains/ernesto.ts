@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   CardInstance,
   FateCardInstance,
@@ -349,7 +350,7 @@ export function handleEdPlayCard(
       let nextState = nvLog(
         nvReplacePlayer(state, playerIndex, nextP),
         playerIndex,
-        `Vive Tu Momento descartó a ${sac.name} y ${heroesHere.length} Héroe(s) en ${loc.name}.`,
+        `Vive Tu Momento descartó a ${sac.name} y ${pluralize(heroesHere.length, 'Héroe', 'Héroes')} en ${loc.name}.`,
         'action'
       );
       for (let i = 0; i < heroesHere.length; i++) {
@@ -372,7 +373,7 @@ export function handleEdPlayCard(
       return nvLog(
         nvReplacePlayer({ ...state, rngSeed: dr.nextSeed }, playerIndex, nextP),
         playerIndex,
-        `Portero revisó 3 cartas de Destino y descartó ${heroes.length} Héroe(s).`,
+        `Portero revisó 3 cartas de Destino y descartó ${pluralize(heroes.length, 'Héroe', 'Héroes')}.`,
         'action'
       );
     }
@@ -514,6 +515,51 @@ export function handleEdFateCard(
       }
       return cur;
     }
+    case 'ed_f_escape_plan': {
+      const opts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          target.locations.forEach((dest, toIdx) => {
+            if (toIdx !== fromIdx) {
+              opts.push({
+                id: `hero:${fromIdx}:${h.uid}:${toIdx}`,
+                label: `Mover Héroe ${h.name} → ${dest.name}`,
+                sublabel: `Desde ${l.name}`,
+              });
+            }
+          });
+        });
+        l.allies.forEach((a) => {
+          target.locations.forEach((dest, toIdx) => {
+            if (toIdx !== fromIdx) {
+              opts.push({
+                id: `ally:${fromIdx}:${a.uid}:${toIdx}`,
+                label: `Mover Aliado ${a.name} → ${dest.name}`,
+                sublabel: `Desde ${l.name}`,
+              });
+            }
+          });
+        });
+      });
+      if (opts.length === 0) {
+        return nvLog(state, actorIndex, 'Plan de Escape: no hay Héroes ni Aliados para mover.', 'fate');
+      }
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'ernesto_de_la_cruz',
+          actorPlayerIndex: actorIndex,
+          title: 'Plan de Escape',
+          subtitle: 'Elige mover un Héroe o un Aliado a una nueva locación.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: opts,
+          allowSkip: true,
+          handlerKey: 'ed_escape_plan_exec',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
     default:
       return null;
   }
@@ -607,6 +653,49 @@ export function resolveEdChoice(
         return { ...base, pending: { type: 'move_hero', slotId: 'ed_own_stunts' } };
       }
       return base;
+    }
+    case 'ed_escape_plan_exec': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [kind, fromStr, uid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      if (kind === 'hero') {
+        const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === uid);
+        if (!hero) return base;
+        let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+          ...l,
+          heroes: l.heroes.filter((h) => h.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          heroes: [...l.heroes, hero],
+        }));
+        const nextState = nvLog(
+          nvReplacePlayer(base, targetIndex, nextP),
+          actorIndex,
+          `Plan de Escape movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
+          'fate'
+        );
+        return onEdHeroMoved(nextState, targetIndex, hero, toIdx);
+      }
+      const ally = tPlayer.locations[fromIdx]?.allies.find((a) => a.uid === uid);
+      if (!ally) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        allies: l.allies.filter((a) => a.uid !== uid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        allies: [...l.allies, ally],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Plan de Escape movió a ${ally.name} a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
     }
     default:
       return base;

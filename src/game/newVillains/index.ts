@@ -40,6 +40,7 @@ import {
   isDjVanquishBlockedByJack,
   onDjHadrasDiscarded,
   onDjHeroDefeated,
+  onDjMaccusUsedInVanquish,
   resolveDjChoice,
 } from './davyJones';
 import {
@@ -103,8 +104,19 @@ import {
   onKcVillainMove,
   resolveKcChoice,
 } from './kingCandy';
+import {
+  resolveNewVillainConditionChoice,
+} from './conditions';
 
 export { isNewVillainId } from './helpers';
+export {
+  checkNewVillainEndTurnConditions,
+  checkNewVillainMoveConditions,
+  checkNewVillainOpponentConditions,
+  isNewVillainConditionKind,
+  NEW_VILLAIN_CONDITION_PROMPT_DESC,
+  resolveNewVillainConditionPrompt,
+} from './conditions';
 export { getSkFireTokensAtLocation, getSkFireTokensCount, hasSkKaasEyesAtCurrentLocation } from './shereKhan';
 export { getDjCollectedCount, getDjHeroTreasure } from './davyJones';
 export { hasTamatoaSomethingShinyAtLocation, hasTamatoaUnattachedHook } from './tamatoa';
@@ -191,6 +203,8 @@ export function getNewVillainExtraActions(location: LocationState): ActionSlot[]
       extra.push({ id: `dj_clanker_vanq_${ally.uid}`, type: 'vanquish', position: 'bottom' });
     } else if (ally.defId === 'ss_ice') {
       extra.push({ id: `ss_ice_act_${ally.uid}`, type: 'activate', position: 'bottom' });
+    } else if (ally.defId === 'ss_jay') {
+      extra.push({ id: `ss_jay_move_${ally.uid}`, type: 'move_item_ally', position: 'bottom' });
     }
   }
   for (const item of location.items) {
@@ -424,8 +438,12 @@ export function onNewVillainHeroDefeated(
     if (cur.status !== 'gameover' && discardedAllies.some((a) => a.defId === 'dj_hadras')) {
       cur = onDjHadrasDiscarded(cur, playerIndex);
     }
+    const maccus = discardedAllies.find((a) => a.defId === 'dj_first_mate_maccus');
+    if (cur.status !== 'gameover' && maccus) {
+      cur = onDjMaccusUsedInVanquish(cur, playerIndex, locIdx, maccus);
+    }
   } else if (p.villainId === 'tamatoa') {
-    cur = onTamatoaHeroDefeated(cur, playerIndex, locIdx, hero);
+    cur = onTamatoaHeroDefeated(cur, playerIndex, locIdx, hero, discardedAllies);
   } else if (p.villainId === 'prince_hans') {
     cur = onPhHeroDefeated(cur, playerIndex, locIdx, hero);
   } else if (p.villainId === 'ernesto_de_la_cruz') {
@@ -455,7 +473,7 @@ export function onNewVillainPlayCard(
     case 'davy_jones':
       return handleDjPlayCard(state, playerIndex, card, locIdx);
     case 'tamatoa':
-      return handleTamatoaPlayCard(state, playerIndex, card);
+      return handleTamatoaPlayCard(state, playerIndex, card, locIdx);
     case 'prince_hans':
       return handlePhPlayCard(state, playerIndex, card);
     case 'ernesto_de_la_cruz':
@@ -574,6 +592,7 @@ export function resolveNewVillainChoice(state: GameState, optionId: string): Gam
   const { handlerKey, context, resumePending } = state.pending;
 
   const result =
+    resolveNewVillainConditionChoice(state, handlerKey, optionId, context) ??
     resolveSkChoice(state, handlerKey, optionId, context) ??
     resolveDjChoice(state, handlerKey, optionId, context) ??
     resolveTamatoaChoice(state, handlerKey, optionId, context) ??

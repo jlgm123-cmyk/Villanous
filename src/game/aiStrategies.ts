@@ -137,8 +137,8 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   hades: {
     preferredLocs: [0, 2], // Underworld <-> The Gardens
-    mustPlayDefIds: ['hd_lythos', 'hd_hydros', 'hd_pyros', 'hd_stratos', 'hd_arjes', 'hd_chariot', 'hd_planets'],
-    holdDefIds: ['hd_get_ready', 'hd_mortality', 'hd_achilles'],
+    mustPlayDefIds: ['hd_lythos', 'hd_hydros', 'hd_pyros', 'hd_stratos', 'hd_arges', 'hd_chariot', 'hd_planets_align'],
+    holdDefIds: ['hd_get_ready_rumble', 'hd_mortality_potion', 'hd_achilles_heel'],
     discardableDefIds: ['hd_cerberus'],
     aggressiveDeckCycle: true,
     fateBias: 0.85,
@@ -146,8 +146,8 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   evil_queen: {
     preferredLocs: [0, 1], // The Palace <-> Magic Mirror
-    mustPlayDefIds: ['eq_mirror', 'eq_take_a_bite', 'eq_black_magic', 'eq_scream', 'eq_huntsman'],
-    holdDefIds: ['eq_thunderbolt', 'eq_black_night'],
+    mustPlayDefIds: ['eq_magic_mirror', 'eq_take_a_bite', 'eq_black_magic', 'eq_scream_of_fright', 'eq_huntsman'],
+    holdDefIds: ['eq_thunderbolt', 'eq_black_of_night'],
     discardableDefIds: ['eq_vanity'],
     aggressiveDeckCycle: true,
     fateBias: 0.9,
@@ -155,8 +155,8 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   dr_facilier: {
     preferredLocs: [0, 2], // Voodoo Emporium <-> The Bayou
-    mustPlayDefIds: ['df_talisman', 'df_rule_new_orleans', 'df_cards_will_tell', 'df_cane', 'df_shadow_man'],
-    holdDefIds: ['df_illusion', 'df_sleight', 'df_friends'],
+    mustPlayDefIds: ['df_talisman', 'df_rule_new_orleans', 'df_the_cards_will_tell', 'df_cane', 'df_shadow_man'],
+    holdDefIds: ['df_illusion_powder', 'df_sleight_of_hand', 'df_friends_other_side'],
     discardableDefIds: ['df_voodoo_dolls'],
     aggressiveDeckCycle: true,
     fateBias: 0.95,
@@ -164,7 +164,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   ratigan: {
     preferredLocs: [0, 1], // Secret Lair <-> Buckingham Palace
-    mustPlayDefIds: ['rt_robot_queen', 'rt_uniform', 'rt_gears', 'rt_airship', 'rt_greatest_mind'],
+    mustPlayDefIds: ['rt_robot_queen', 'rt_uniform', 'rt_gears', 'rt_airship', 'rt_greatest_criminal_mind'],
     holdDefIds: ['rt_marvelous_trap', 'rt_ruffians'],
     discardableDefIds: ['rt_fidgets_list'],
     aggressiveDeckCycle: true,
@@ -173,7 +173,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   scar: {
     preferredLocs: [0, 3], // Pride Rock <-> Elephant Graveyard
-    mustPlayDefIds: ['sc_stampede', 'sc_be_prepared', 'sc_shenzi', 'sc_banzai', 'sc_ed', 'sc_long_live'],
+    mustPlayDefIds: ['sc_stampede', 'sc_be_prepared', 'sc_shenzi', 'sc_banzai', 'sc_ed', 'sc_long_live_the_king'],
     holdDefIds: ['sc_feeding_frenzy', 'sc_stick_with_me'],
     discardableDefIds: ['sc_whisper'],
     aggressiveDeckCycle: true,
@@ -182,7 +182,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   yzma: {
     preferredLocs: [0, 3], // The Palace <-> Secret Lab
-    mustPlayDefIds: ['yz_after_them', 'yz_kronk', 'yz_ferocity', 'yz_finish_job', 'yz_dagger'],
+    mustPlayDefIds: ['yz_after_them', 'yz_kronk', 'yz_ferocity', 'yz_finish_the_job', 'yz_dagger'],
     holdDefIds: ['yz_cruel_irony', 'yz_beauty_sleep'],
     discardableDefIds: ['yz_eavesdrop'],
     aggressiveDeckCycle: true,
@@ -200,8 +200,8 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   mother_gothel: {
     preferredLocs: [0, 1], // Rapunzel's Tower <-> Snuggly Duckling
-    mustPlayDefIds: ['mg_hairbrush', 'mg_mother_knows', 'mg_i_love_you', 'mg_knife', 'mg_crown'],
-    holdDefIds: ['mg_let_down_hair', 'mg_duplicity'],
+    mustPlayDefIds: ['mg_hair_brush', 'mg_mother_knows_best', 'mg_i_love_you_most', 'mg_knife', 'mg_crown'],
+    holdDefIds: ['mg_let_down_your_hair', 'mg_duplicity'],
     discardableDefIds: ['mg_royal_guard'],
     aggressiveDeckCycle: false,
     fateBias: 1.0,
@@ -209,7 +209,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   pete: {
     preferredLocs: [0, 3], // Frontierland <-> Airport
-    mustPlayDefIds: ['pt_bandit', 'pt_parrot', 'pt_horse', 'pt_sneaky', 'pt_air_strike'],
+    mustPlayDefIds: ['pt_bandit', 'pt_parrot', 'pt_horse', 'pt_sneaky_pete', 'pt_air_strike'],
     holdDefIds: ['pt_mischief', 'pt_outrage'],
     discardableDefIds: ['pt_cricket'],
     aggressiveDeckCycle: true,
@@ -218,9 +218,9 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   madam_mim: {
     preferredLocs: [0, 2], // Mim's Cottage <-> The Forest
-    mustPlayDefIds: ['mm_dragon', 'mm_rhino', 'mm_crocodile', 'mm_snake', 'mm_fox', 'mm_cat', 'mm_elephant'],
-    holdDefIds: ['mm_not_cheating', 'mm_make_rules'],
-    discardableDefIds: ['mm_battle_wits'],
+    mustPlayDefIds: ['mim_purple_dragon', 'mim_rhinoceros', 'mim_crocodile', 'mim_rattlesnake', 'mim_fox', 'mim_chicken', 'mim_elephant'],
+    holdDefIds: ['mim_im_not_cheating', 'mim_ill_make_the_rules'],
+    discardableDefIds: ['mim_battle_of_wits'],
     aggressiveDeckCycle: true,
     fateBias: 0.8,
     summaryEs: 'Cicla rápido hasta las Transformaciones de Mim que contrarrestan al Merlín activo y gana el Duelo de Magos en 7 victorias.',
@@ -236,7 +236,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   horned_king: {
     preferredLocs: [0, 3], // Horned King's Castle <-> Ancient Keep
-    mustPlayDefIds: ['hk_ancient_soldiers', 'hk_cauldron_born', 'hk_show_me', 'hk_creeper', 'hk_gwythaints'],
+    mustPlayDefIds: ['hk_ancient_soldiers', 'hk_cauldron_born', 'hk_show_me_cauldron', 'hk_creeper', 'hk_gwythaints'],
     holdDefIds: ['hk_bargain', 'hk_pig_keeper'],
     discardableDefIds: ['hk_only_moments'],
     aggressiveDeckCycle: true,
@@ -245,7 +245,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   lady_tremaine: {
     preferredLocs: [0, 3], // Cinderella's Room <-> The Ballroom
-    mustPlayDefIds: ['lt_invitation', 'lt_ball_gown_anastasia', 'lt_ball_gown_drizella', 'lt_wedding_bells', 'lt_key'],
+    mustPlayDefIds: ['lt_invitation', 'lt_ball_gown_anastasia', 'lt_ball_gown_drizella', 'lt_wedding_bells', 'lt_the_key'],
     holdDefIds: ['lt_cane', 'lt_locked_up'],
     discardableDefIds: ['lt_lucifer'],
     aggressiveDeckCycle: true,
@@ -254,17 +254,17 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
   },
   lotso: {
     preferredLocs: [0, 1], // Caterpillar Room <-> Playground
-    mustPlayDefIds: ['lo_bookworm', 'lo_stretch', 'lo_big_baby', 'lo_original_factory', 'lo_not_age_appropriate'],
-    holdDefIds: ['lo_patrolling', 'lo_wheres_your_kid'],
-    discardableDefIds: ['lo_chunk'],
+    mustPlayDefIds: ['lotso_the_bookworm', 'lotso_stretch', 'lotso_big_baby', 'lotso_original_factory', 'lotso_not_age_appropriate'],
+    holdDefIds: ['lotso_patrolling', 'lotso_wheres_your_kid'],
+    discardableDefIds: ['lotso_chunk'],
     aggressiveDeckCycle: true,
     fateBias: 0.85,
     summaryEs: 'Voltea a Buzz a Modo Demo pronto, reduce Héroes a 0 de Fuerza y muévelos al Cuarto de las Orugas con Stretch.',
   },
   syndrome: {
     preferredLocs: [0, 3], // Syndrome's Lair <-> Metroville
-    mustPlayDefIds: ['syn_major_modification', 'syn_remote', 'syn_zero_point', 'syn_bio_probe', 'syn_identification'],
-    holdDefIds: ['syn_containment', 'syn_monologuing'],
+    mustPlayDefIds: ['syn_major_modifications', 'syn_remote', 'syn_zero_point_energy', 'syn_bio_probe', 'syn_identification_please'],
+    holdDefIds: ['syn_containment_unit'],
     discardableDefIds: ['syn_guards'],
     aggressiveDeckCycle: true,
     fateBias: 0.9,
@@ -277,7 +277,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
     discardableDefIds: ['oogie_spiders'],
     aggressiveDeckCycle: true,
     fateBias: 0.85,
-    summaryEs: 'Reúne a Lock, Shock y Barrel, guarda Dados Cargados para asegurar 7+ en Impostor de Santa Clavos y vence a Jack.',
+    summaryEs: 'Reúne a Lock, Shock y Barrel, guarda Dados Cargados para asegurar 7+ en Impostor de Santa Atroz y vence a Jack.',
   },
   davy_jones: {
     preferredLocs: [1, 2], // Below Deck <-> Davy Jones's Quarters
@@ -286,7 +286,7 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
     discardableDefIds: ['dj_the_chase'],
     aggressiveDeckCycle: true,
     fateBias: 0.9,
-    summaryEs: 'Coloca Tesoros boca abajo con ¿Temes a la Muerte?, revélalos antes de Vencer y usa a El Kraken para no perder Aliados.',
+    summaryEs: 'Coloca Tesoros boca abajo con ¿Temes a la Muerte?, revélalos antes de Vencer y usa al Kraken para no perder Aliados.',
   },
   ernesto_de_la_cruz: {
     preferredLocs: [0, 1], // Ofrenda <-> Marigold Bridge

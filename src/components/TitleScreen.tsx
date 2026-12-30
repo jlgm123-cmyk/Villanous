@@ -124,6 +124,24 @@ export function TitleScreen({
     }
   }, [seats.length, focusedSeatIdx]);
 
+  // Preload seat portraits & movers in background to avoid placeholder flash
+  useEffect(() => {
+    const urls = new Set<string>();
+    seats.forEach((s) => {
+      const def = VILLAINS[s.villainId];
+      if (def?.portraitUrl) urls.add(def.portraitUrl);
+      const m = ASSETS.movers[s.villainId];
+      if (m) urls.add(m);
+      const b = ASSETS.officialBoards[s.villainId];
+      if (b) urls.add(b);
+    });
+    urls.forEach((src) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }, [seats]);
+
   const safeFocusedIdx = focusedSeatIdx < seats.length ? focusedSeatIdx : 0;
   const focusedSeat = seats[safeFocusedIdx] ?? seats[0];
   const focusedDef = VILLAINS[focusedSeat.villainId];
@@ -295,16 +313,20 @@ export function TitleScreen({
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-display text-xs font-bold uppercase tracking-wider text-[#C8962E]">
+              <span
+                className={`font-display text-xs font-bold uppercase tracking-wider ${
+                  isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'
+                }`}
+              >
                 1. Configura la mesa
               </span>
               {hasAnyAi && (
                 <div className="space-y-1.5 w-full">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className={isLight ? 'text-[#5E526E] font-semibold' : 'text-[#BFB3CB] font-semibold'}>
+                    <span className={isLight ? 'text-[#443854] font-semibold' : 'text-[#BFB3CB] font-semibold'}>
                       Dificultad de la IA (Estrategias Wiki)
                     </span>
-                    <span className="font-bold text-[#C8962E]">
+                    <span className={`font-bold ${isLight ? 'text-[#7A4D00]' : 'text-[#F5CE6B]'}`}>
                       {AI_DIFFICULTY_META[difficulty].label}
                     </span>
                   </div>
@@ -369,9 +391,9 @@ export function TitleScreen({
 
             {/* Step 2: Seat list */}
             <div className="space-y-1.5 pt-1">
-              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#5F5370]' : 'text-[#A89CB2]'}`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#4A3E59]' : 'text-[#A89CB2]'}`}>
                 <span>Toca un asiento para elegir su Villano a la derecha</span>
-                <span className="font-semibold text-[#C8962E]">Poder inicial</span>
+                <span className={`font-semibold ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>Poder inicial</span>
               </div>
 
               {seats.map((seat, idx) => {
@@ -451,21 +473,23 @@ export function TitleScreen({
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#C8962E] shrink-0" />
-              <span className="font-display text-xs font-bold text-[#C8962E]">
+              <Sparkles className={`w-4 h-4 shrink-0 ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`} />
+              <span className={`font-display text-xs font-bold ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>
                 Objetivo de {focusedDef.name} (J{safeFocusedIdx + 1})
               </span>
             </div>
-            <p className={`text-xs leading-relaxed ${isLight ? 'text-[#392E47]' : 'text-[#DDD3C0]'}`}>
+            <p className={`text-xs leading-relaxed ${isLight ? 'text-[#2D233B]' : 'text-[#DDD3C0]'}`}>
               {focusedDef.objectiveDetail}
             </p>
             {VILLAIN_WIKI_STRATEGIES[focusedDef.id]?.summaryEs && (
               <div
                 className={`mt-1.5 pt-1.5 border-t text-[11px] leading-snug ${
-                  isLight ? 'border-[#E6D9BE] text-[#564869]' : 'border-white/10 text-[#BFB3CB]'
+                  isLight ? 'border-[#E6D9BE] text-[#3F324F]' : 'border-white/10 text-[#BFB3CB]'
                 }`}
               >
-                <span className="font-semibold text-[#C8962E]">Estrategia Wiki: </span>
+                <span className={`font-semibold ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>
+                  Estrategia Wiki:{' '}
+                </span>
                 {VILLAIN_WIKI_STRATEGIES[focusedDef.id].summaryEs}
               </div>
             )}
@@ -482,10 +506,10 @@ export function TitleScreen({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#C8962E]">
+              <h2 className={`font-display text-sm font-bold uppercase tracking-wider ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>
                 2. Elige tu Villano para J{safeFocusedIdx + 1}
               </h2>
-              <p className={`text-[11px] ${isLight ? 'text-[#625573]' : 'text-[#A99EB2]'}`}>
+              <p className={`text-[11px] ${isLight ? 'text-[#4E425E]' : 'text-[#A99EB2]'}`}>
                 {VILLAIN_LIST.length} Reinos asimétricos con sus cartas oficiales
               </p>
             </div>
@@ -516,13 +540,13 @@ export function TitleScreen({
                   key={v.id}
                   type="button"
                   onClick={() => onUpdateSeat(safeFocusedIdx, { villainId: v.id })}
-                  className={`group relative rounded-lg overflow-hidden border-2 transition-all cursor-pointer text-left flex flex-col ${
+                  className={`group relative rounded-lg overflow-hidden border-2 transition-colors cursor-pointer text-left flex flex-col ${
                     isFocusedPick
-                      ? 'border-[#F5CE6B] ring-2 ring-[#F5CE6B]/45 scale-[1.02] shadow-lg'
+                      ? 'border-[#F5CE6B] ring-2 ring-inset ring-[#F5CE6B]/65 shadow-lg'
                       : isTakenByOther
                         ? 'border-[#6EE7B7]/65 opacity-90'
                         : isLight
-                          ? 'border-[#E0D4BC] hover:border-[#C8962E]'
+                          ? 'border-[#E0D4BC] hover:border-[#8A5A00]'
                           : 'border-white/12 hover:border-[#C8A253]/75'
                   }`}
                 >
@@ -543,10 +567,10 @@ export function TitleScreen({
                     )}
                     {assignedSeatIdx >= 0 && (
                       <span
-                        className={`absolute top-1 right-1 px-1.5 py-0.5 rounded font-display text-[9px] font-extrabold shadow ${
+                        className={`absolute bottom-1 right-1 px-1 py-px rounded font-display text-[8.5px] font-extrabold shadow ${
                           isFocusedPick
                             ? 'bg-[#F5CE6B] text-[#150F1B]'
-                            : 'bg-[#150F1B]/90 text-[#6EE7B7] border border-[#6EE7B7]/60'
+                            : 'bg-[#150F1B]/92 text-[#6EE7B7] border border-[#6EE7B7]/60'
                         }`}
                       >
                         J{assignedSeatIdx + 1}
@@ -554,12 +578,12 @@ export function TitleScreen({
                     )}
                   </div>
                   <div
-                    className={`px-1.5 py-1 text-center ${
+                    className={`px-1 py-1 text-center min-h-[28px] flex items-center justify-center ${
                       isLight ? 'bg-[#FAF6EC]' : 'bg-[#161120]'
                     }`}
                   >
                     <div
-                      className={`font-display text-[10.5px] font-bold truncate ${
+                      className={`font-display text-[10px] font-bold leading-tight line-clamp-2 ${
                         isLight ? 'text-[#1D1528]' : 'text-[#FAF2E1]'
                       }`}
                     >

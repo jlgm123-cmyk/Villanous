@@ -13,6 +13,7 @@ import type {
   VillainId,
 } from '../types';
 import { VILLAINS } from '../villains';
+import { formatSpanishText } from '../spanish';
 
 export const NEW_VILLAIN_IDS: ReadonlySet<VillainId> = new Set<VillainId>([
   'davy_jones',
@@ -67,7 +68,7 @@ export function nvLog(
     turn: state.turnNumber,
     actorName: actor?.name ?? 'Villano',
     villainId: actor?.villainId ?? 'prince_john',
-    message: text,
+    message: formatSpanishText(text),
     kind: mappedKind,
   };
   return {

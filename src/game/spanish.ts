@@ -45,3 +45,26 @@ export function aLocacion(name: string): string {
   if (trimmed.startsWith('La ')) return `a la ${trimmed.slice(3)}`;
   return `a ${trimmed}`;
 }
+
+/**
+ * Normalizes Spanish contractions (`a El` -> `al`, `de El` -> `del`) outside quoted titles
+ * and converts mechanical plural patterns (`1 carta(s)` -> `1 carta`, `2 carta(s)` -> `2 cartas`).
+ */
+export function formatSpanishText(text: string): string {
+  if (!text) return text;
+  let out = text
+    // Fix contractions outside «...» or "..." quotes
+    .replace(/\ba El ([A-ZÁÉÍÓÚÑ])/g, 'al $1')
+    .replace(/\bde El ([A-ZÁÉÍÓÚÑ])/g, 'del $1')
+    // Naturalize numbered mechanical plurals
+    .replace(/\b(\d+)\s+([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)\((e?s)\)/g, (_m, numStr: string, stem: string, suffix: string) => {
+      const n = Number(numStr);
+      if (n === 1) return `${numStr} ${stem}`;
+      // Handle accent removal on -ción -> -ciones
+      if (suffix === 'es' && stem.endsWith('ción')) {
+        return `${numStr} ${stem.slice(0, -4)}ciones`;
+      }
+      return `${numStr} ${stem}${suffix}`;
+    });
+  return out;
+}

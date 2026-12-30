@@ -85,9 +85,9 @@ export function OpponentRealmsStrip({
   const isCrowded = opponents.length >= 4; // 5-6 players
   const gridColsClass =
     opponents.length === 1
-      ? 'grid-cols-1 max-w-[680px] mx-auto'
+      ? 'grid-cols-1 max-w-[390px] mx-auto'
       : opponents.length === 2
-        ? 'grid-cols-1 md:grid-cols-2'
+        ? 'grid-cols-1 md:grid-cols-2 max-w-[780px] mx-auto'
         : opponents.length === 3
           ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
           : opponents.length === 4
@@ -98,10 +98,10 @@ export function OpponentRealmsStrip({
     <section
       data-testid="opponent-realms-strip"
       aria-label="Tableros rivales en tiempo real"
-      className="relative z-10 w-full bg-[#100C17]/88 border-b border-[#C8A253]/25 px-2.5 py-2 md:px-4"
+      className="relative z-10 w-full bg-[#100C17]/88 border-b border-[#C8A253]/25 px-2.5 py-1 md:px-4"
     >
       <div className="max-w-[1440px] mx-auto">
-        <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+        <div className="flex items-center justify-between gap-2 mb-1 px-1">
           <div className="flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-[#D8C59B]">
             <span>Mesa Rival ({opponents.length}) · Vista invertida en tiempo real</span>
           </div>
@@ -286,8 +286,12 @@ export function OpponentRealmsStrip({
                                     alt={`Ficha de ${def.name}`}
                                     referrerPolicy="no-referrer"
                                     className={`${
-                                      isCrowded ? 'h-6' : 'h-8 xl:h-10'
-                                    } w-auto object-contain rotate-180 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]`}
+                                      isCrowded ? 'h-6 w-6' : 'h-7 xl:h-8'
+                                    } ${
+                                      def.id === 'maleficent'
+                                        ? 'aspect-square rounded-full overflow-hidden object-cover border border-[#86EFAC]/70 bg-[#100C17]'
+                                        : 'w-auto object-contain'
+                                    } rotate-180 drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]`}
                                   />
                                 ) : (
                                   <VillainPawn

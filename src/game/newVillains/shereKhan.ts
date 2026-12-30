@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   ActionSlot,
   CardInstance,
@@ -173,7 +174,7 @@ export function onSkHeroDefeated(
     return nvLog(
       state,
       playerIndex,
-      `Mowgli fue derrotado, pero aún quedan ${getSkFireTokensCount(player)} ficha(s) de Fuego en el Reino.`,
+      `Mowgli fue derrotado, pero aún quedan ${pluralize(getSkFireTokensCount(player), 'ficha', 'fichas')} de Fuego en el Reino.`,
       'action'
     );
   }
@@ -292,7 +293,7 @@ export function handleSkPlayCard(
           villainId: 'shere_khan',
           actorPlayerIndex: playerIndex,
           title: `¡Hola, Primo! — ${foundAlly.name}`,
-          subtitle: `Se descartaron ${revealed.length} carta(s). Elige dónde jugar gratis a ${foundAlly.name}.`,
+          subtitle: `Se descartaron ${pluralize(revealed.length, 'carta', 'cartas')}. Elige dónde jugar gratis a ${foundAlly.name}.`,
           cardName: foundAlly.name,
           cardDefId: foundAlly.defId,
           options,
@@ -313,7 +314,7 @@ export function handleSkPlayCard(
       nextState = nvLog(
         nextState,
         playerIndex,
-        `Me Informarás a Mí Primero descartó ${drawn.drawn.length} carta(s) de Destino.`,
+        `Me Informarás a Mí Primero descartó ${pluralize(drawn.drawn.length, 'carta', 'cartas')} de Destino.`,
         'action'
       );
       if (nextP.fateDiscard.length === 0) return nextState;
@@ -448,7 +449,7 @@ export function handleSkActivateCard(
     return nvLog(
       nvReplacePlayer(state, playerIndex, nextP),
       playerIndex,
-      `Monos se activa (coste ${cost}): retira ${cost} ficha(s) de Fuego de ${player.locations[locIdx].name} y se descarta.`,
+      `Monos se activa (coste ${cost}): retira ${pluralize(cost, 'ficha', 'fichas')} de Fuego de ${player.locations[locIdx].name} y se descarta.`,
       'action'
     );
   }
@@ -605,7 +606,7 @@ export function handleSkFateCard(
           options: locsWithHeroes.map(({ l, idx }) => ({
             id: String(idx),
             label: l.name,
-            sublabel: `${l.heroes.length} Héroe(s): ${l.heroes.map((h) => h.name).join(', ')}`,
+            sublabel: `${pluralize(l.heroes.length, 'Héroe', 'Héroes')}: ${l.heroes.map((h) => h.name).join(', ')}`,
           })),
           handlerKey: 'sk_hes_my_friend_apply',
           context: { targetIndex },
@@ -683,6 +684,100 @@ export function handleSkFateCard(
           allowSkip: true,
           handlerKey: 'sk_tiger_tail_move_villain',
           context: { targetIndex },
+        }),
+      };
+    }
+    case 'sk_bagheera':
+    case 'sk_f_bagheera': {
+      if (locIdx === undefined) return state;
+      const fromLoc = target.locations[locIdx];
+      if (!fromLoc) return state;
+      const destOpts = target.locations
+        .map((l, idx) => ({ l, idx }))
+        .filter((x) => x.idx !== locIdx)
+        .map(({ l, idx }) => ({
+          id: String(idx),
+          label: `Mover todos a ${l.name}`,
+          sublabel: `${pluralize(fromLoc.heroes.length, 'Héroe', 'Héroes')} y ${pluralize(fromLoc.allies.length, 'Aliado', 'Aliados')} desde ${fromLoc.name}`,
+        }));
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'shere_khan',
+          actorPlayerIndex: actorIndex,
+          title: 'Bagheera — Mover Héroes y Aliados',
+          subtitle: `Puedes mover a todos los Héroes y Aliados de ${fromLoc.name} a cualquier otra locación.`,
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: destOpts,
+          allowSkip: true,
+          skipLabel: 'No mover a nadie',
+          handlerKey: 'sk_bagheera_move_all',
+          context: { targetIndex, actorIndex, fromIdx: locIdx },
+        }),
+      };
+    }
+    case 'sk_jungle_patrol':
+    case 'sk_f_jungle_patrol': {
+      const dr = nvDrawFateCards(target, 1, state.rngSeed);
+      if (dr.drawn.length === 0) return state;
+      const top = dr.drawn[0];
+      if (top.type === 'effect') {
+        const nextP: PlayerState = {
+          ...dr.player,
+          fateDiscard: [...dr.player.fateDiscard, top],
+        };
+        const logged = nvLog(
+          nvReplacePlayer({ ...state, rngSeed: dr.nextSeed }, targetIndex, nextP),
+          actorIndex,
+          `La Patrulla de la Selva reveló el Efecto ${top.name} y lo juega inmediatamente.`,
+          'fate'
+        );
+        return handleSkFateCard(logged, actorIndex, targetIndex, top, locIdx) ?? logged;
+      }
+      const nextP: PlayerState = {
+        ...dr.player,
+        fateDeck: [top, ...dr.player.fateDeck],
+      };
+      return nvLog(
+        nvReplacePlayer({ ...state, rngSeed: dr.nextSeed }, targetIndex, nextP),
+        actorIndex,
+        `La Patrulla de la Selva reveló ${top.name} (no es Efecto) y lo devolvió arriba del mazo de Destino.`,
+        'fate'
+      );
+    }
+    case 'sk_vultures':
+    case 'sk_f_vultures': {
+      if (locIdx === undefined) return state;
+      const fromLoc = target.locations[locIdx];
+      const otherHeroes = fromLoc?.heroes.filter((h) => h.uid !== card.uid) ?? [];
+      if (otherHeroes.length === 0) return state;
+      const opts: Array<{ id: string; label: string; sublabel: string }> = [];
+      otherHeroes.forEach((h) => {
+        target.locations.forEach((dest, toIdx) => {
+          if (toIdx !== locIdx) {
+            opts.push({
+              id: `${h.uid}:${toIdx}`,
+              label: `Los Buitres + ${h.name} → ${dest.name}`,
+              sublabel: `Desde ${fromLoc.name}`,
+            });
+          }
+        });
+      });
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'shere_khan',
+          actorPlayerIndex: actorIndex,
+          title: 'Los Buitres — Mover Pareja de Héroes',
+          subtitle: `Puedes mover a Los Buitres junto con otro Héroe de ${fromLoc.name} a otra locación.`,
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: opts,
+          allowSkip: true,
+          skipLabel: 'Mantenerlos aquí',
+          handlerKey: 'sk_vultures_move_pair',
+          context: { targetIndex, actorIndex, fromIdx: locIdx, vulturesUid: card.uid },
         }),
       };
     }
@@ -945,6 +1040,68 @@ export function resolveSkChoice(
         `Tigre por la Cola movió a Shere Khan a ${player.locations[destIdx].name}.`,
         'fate'
       );
+    }
+    case 'sk_bagheera_move_all': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const fromIdx = Number(context.fromIdx ?? 0);
+      const destIdx = Number(optionId);
+      const tPlayer = base.players[targetIndex];
+      const fromLoc = tPlayer.locations[fromIdx];
+      if (!fromLoc || destIdx === fromIdx) return base;
+      const movedHeroes = [...fromLoc.heroes];
+      const movedAllies = [...fromLoc.allies];
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        heroes: [],
+        allies: [],
+      }));
+      nextP = nvUpdateLocation(nextP, destIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, ...movedHeroes],
+        allies: [...l.allies, ...movedAllies],
+      }));
+      let nextState = nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Bagheera movió ${pluralize(movedHeroes.length, 'Héroe', 'Héroes')} y ${pluralize(movedAllies.length, 'Aliado', 'Aliados')} a ${nextP.locations[destIdx].name}.`,
+        'fate'
+      );
+      if (movedHeroes.some((h) => h.defId === 'sk_f_mowgli')) {
+        nextState = addSkFireTokenAtLocation(nextState, targetIndex, destIdx);
+      }
+      return nextState;
+    }
+    case 'sk_vultures_move_pair': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const fromIdx = Number(context.fromIdx ?? 0);
+      const vulturesUid = context.vulturesUid as string;
+      const [otherUid, toStr] = optionId.split(':');
+      const destIdx = Number(toStr);
+      const tPlayer = base.players[targetIndex];
+      const fromLoc = tPlayer.locations[fromIdx];
+      const pair = fromLoc?.heroes.filter((h) => h.uid === vulturesUid || h.uid === otherUid) ?? [];
+      if (pair.length === 0 || destIdx === fromIdx) return base;
+      const pairIds = new Set(pair.map((h) => h.uid));
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        heroes: l.heroes.filter((h) => !pairIds.has(h.uid)),
+      }));
+      nextP = nvUpdateLocation(nextP, destIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, ...pair],
+      }));
+      let nextState = nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Los Buitres volaron junto a ${pair.find((h) => h.uid === otherUid)?.name ?? 'otro Héroe'} hacia ${nextP.locations[destIdx].name}.`,
+        'fate'
+      );
+      if (pair.some((h) => h.defId === 'sk_f_mowgli')) {
+        nextState = addSkFireTokenAtLocation(nextState, targetIndex, destIdx);
+      }
+      return nextState;
     }
     default:
       return base;

@@ -3398,7 +3398,7 @@ test('Official Jafar Fate rules & AI turn: Aladdin/Abu steal & return Items, Jas
   assert.equal(aiState.activePlayerIndex, 0);
 });
 
-test('Official Ursula Villain rules: 30/15 decks, starting Lock Token on The Palace, Change Form, Trident & King Triton tax, Binding Contracts defeat & Trident recovery, Cauldron, Crown, Divination, Opportunist, Grow Giant, Flotsam/Jetsam, Whirlpool, Poor Unfortunate Souls, Arrogance, Trickery & Start-of-Turn Victory', () => {
+test('Official Úrsula Villain rules: 30/15 decks, starting Lock Token on The Palace, Change Form, Trident & King Triton tax, Binding Contracts defeat & Trident recovery, Cauldron, Crown, Divination, Opportunist, Grow Giant, Flotsam/Jetsam, Whirlpool, Poor Unfortunate Souls, Arrogance, Trickery & Start-of-Turn Victory', () => {
   let state = createGame('ursula', 'prince_john', 'local', 'normal', 2101);
   const ursula = state.players[0];
 
@@ -3541,7 +3541,7 @@ test('Official Ursula Villain rules: 30/15 decks, starting Lock Token on The Pal
   assert.equal(
     state.players[0].locations[0].items.some((i) => i.uid === 'trident_1'),
     true,
-    'Trident should land at Ursula\'s Lair where King Triton was defeated'
+    'Trident should land at Úrsula\'s Lair where King Triton was defeated'
   );
   assert.equal(state.players[0].fateDiscard.some((c) => c.uid === movedTriton.uid), true);
 
@@ -3738,7 +3738,7 @@ test('Official Ursula Villain rules: 30/15 decks, starting Lock Token on The Pal
   assert.equal(state.winnerIndex, 0);
 });
 
-test('Official Ursula Fate rules & AI turn: Ariel steal+block, Eric, Max+Dinglehopper, Scuttle, Sebastian steal contract, Grimsby lock swap, Flounder shuffle discard, Snarfblat +3 cost, Return to Form & AI full turn', () => {
+test('Official Úrsula Fate rules & AI turn: Ariel steal+block, Eric, Max+Dinglehopper, Scuttle, Sebastian steal contract, Grimsby lock swap, Flounder shuffle discard, Snarfblat +3 cost, Return to Form & AI full turn', () => {
   let state = createGame('prince_john', 'ursula', 'ai', 'cunning', 2202);
   const ursula = state.players[1];
 
@@ -3996,7 +3996,7 @@ test('Official Ursula Fate rules & AI turn: Ariel steal+block, Eric, Max+Dingleh
     }
     aiSteps++;
   }
-  assert.ok(aiSteps > 1 && aiSteps < 25, `AI Ursula finished turn cleanly in ${aiSteps} steps`);
+  assert.ok(aiSteps > 1 && aiSteps < 25, `AI Úrsula finished turn cleanly in ${aiSteps} steps`);
   assert.equal(aiState.activePlayerIndex, 0);
 });
 
@@ -9902,7 +9902,7 @@ test('Lotso (20th villain): decks, Buzz Guardian/Demo Mode, Rex, Hamm, Chunk/Spa
 test('Syndrome (21st villain): Omnidroid v.X8 -> v.X9 -> v.10 progression, Remote steal/destroy, Hero/Fate/Condition rules, instant win, and 2p/4p AI simulation', () => {
   const synDef = VILLAINS.syndrome;
   assert.ok(synDef);
-  assert.equal(VILLAIN_LIST.length, 22);
+  assert.equal(VILLAIN_LIST.length, 29);
   assert.equal(synDef.villainDeck.reduce((s, c) => s + c.copies, 0), 30);
   assert.equal(synDef.fateDeck.reduce((s, c) => s + c.copies, 0), 15);
   assert.equal(synDef.locations.length, 4);
@@ -10370,9 +10370,9 @@ test('Syndrome (21st villain): Omnidroid v.X8 -> v.X9 -> v.10 progression, Remot
 test('Oogie Boogie (22nd villain): deck/assets, Impostors -> Jack, dice/Loaded Dice/Barrel/Hello Oogie, Allies/Items/Effects/Conditions/Fates, instant win, and 2p/4p AI simulation', () => {
   const obDef = VILLAINS.oogie_boogie;
   assert.ok(obDef);
-  assert.equal(VILLAIN_LIST.length, 22);
+  assert.equal(VILLAIN_LIST.length, 29);
   assert.equal(obDef.villainDeck.reduce((s, c) => s + c.copies, 0), 30);
-  assert.equal(obDef.fateDeck.reduce((s, c) => s + c.copies, 0), 14);
+  assert.equal(obDef.fateDeck.reduce((s, c) => s + c.copies, 0), 15);
   assert.equal(obDef.locations.length, 4);
   assert.ok(obDef.portraitUrl.length > 0);
   assert.ok(ASSETS.movers.oogie_boogie && ASSETS.movers.oogie_boogie.length > 0);

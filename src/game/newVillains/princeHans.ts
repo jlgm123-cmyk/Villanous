@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   ActionSlot,
   CardInstance,
@@ -145,7 +146,7 @@ export function addPhFrozenRings(
     nextState = nvLog(
       nextState,
       playerIndex,
-      `Se colocaron ${placed} ficha(s) de Anillo Helado (${rings.length}/16).`,
+      `Se colocaron ${pluralize(placed, 'ficha', 'fichas')} de Anillo Helado (${rings.length}/16).`,
       'action'
     );
   }
@@ -278,18 +279,57 @@ export function handlePhPlayCard(
 
   const applyPostEffectPassives = (s: GameState): GameState => {
     if (card.type !== 'effect') return s;
-    const p = s.players[playerIndex];
+    let out = s;
+    const p = out.players[playerIndex];
     // Francis: after playing an Effect, draw 1 card
     if (p.locations.some((l) => l.allies.some((a) => a.defId === 'ph_francis'))) {
-      const dr = nvDrawVillainCards(p, 1, s.rngSeed);
-      return nvLog(
-        nvReplacePlayer({ ...s, rngSeed: dr.nextSeed }, playerIndex, dr.player),
+      const dr = nvDrawVillainCards(p, 1, out.rngSeed);
+      out = nvLog(
+        nvReplacePlayer({ ...out, rngSeed: dr.nextSeed }, playerIndex, dr.player),
         playerIndex,
         'Francis: robas 1 carta tras jugar un Efecto.',
         'action'
       );
     }
-    return s;
+    // Erik: after playing an Effect, offer moving an Ally to an adjacent location
+    const pAfter = out.players[playerIndex];
+    if (pAfter.locations.some((l) => l.allies.some((a) => a.defId === 'ph_erik'))) {
+      const moveOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      pAfter.locations.forEach((l, fromIdx) => {
+        const adj = [fromIdx - 1, fromIdx + 1].filter(
+          (i) => i >= 0 && i < pAfter.locations.length && !pAfter.locations[i].locked
+        );
+        l.allies.forEach((a) => {
+          adj.forEach((toIdx) => {
+            moveOpts.push({
+              id: `${fromIdx}:${a.uid}:${toIdx}`,
+              label: `${a.name} → ${pAfter.locations[toIdx].name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          });
+        });
+      });
+      if (moveOpts.length > 0) {
+        out = {
+          ...out,
+          pending: nvMakeChoice({
+            villainId: 'prince_hans',
+            actorPlayerIndex: playerIndex,
+            title: 'Erik — Mover Aliado',
+            subtitle: 'Después de jugar un Efecto, puedes mover un Aliado a una locación adyacente.',
+            cardName: 'Erik',
+            cardDefId: 'ph_erik',
+            options: moveOpts,
+            allowSkip: true,
+            skipLabel: 'No mover ningún Aliado',
+            handlerKey: 'ph_erik_move_ally',
+            context: { playerIndex },
+            resumePending: out.pending ?? null,
+          }),
+        };
+      }
+    }
+    return out;
   };
 
   switch (card.effectKey) {
@@ -511,6 +551,136 @@ export function handlePhFateCard(
         }),
       };
     }
+    case 'ph_build_a_snowman':
+    case 'ph_f_build_a_snowman': {
+      const heroesInDiscard = target.fateDiscard.filter((c) => c.type === 'hero');
+      if (heroesInDiscard.length > 0) {
+        return {
+          ...state,
+          pending: nvMakeChoice({
+            villainId: 'prince_hans',
+            actorPlayerIndex: actorIndex,
+            title: '¿Y Si Hacemos un Muñeco? — Elegir Héroe',
+            subtitle: 'Elige un Héroe del descarte de Destino del Príncipe Hans para jugarlo.',
+            cardName: card.name,
+            cardDefId: card.defId,
+            options: heroesInDiscard.map((h) => ({
+              id: h.uid,
+              label: `${h.name} (Fuerza ${h.strength ?? 1})`,
+              sublabel: h.description,
+            })),
+            handlerKey: 'ph_snowman_pick_hero',
+            context: { targetIndex, actorIndex },
+          }),
+        };
+      }
+      // No hero in discard -> still check moving Anna or Elsa if in play
+      const sisterOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          if (h.defId === 'ph_f_anna' || h.defId === 'ph_f_elsa') {
+            target.locations.forEach((dest, toIdx) => {
+              if (toIdx !== fromIdx) {
+                sisterOpts.push({
+                  id: `${fromIdx}:${h.uid}:${toIdx}`,
+                  label: `Mover a ${h.name} → ${dest.name}`,
+                  sublabel: `Desde ${l.name}`,
+                });
+              }
+            });
+          }
+        });
+      });
+      if (sisterOpts.length === 0) {
+        return nvLog(
+          state,
+          actorIndex,
+          '¿Y Si Hacemos un Muñeco?: no hay Héroes en descarte ni a Anna/Elsa en juego.',
+          'fate'
+        );
+      }
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: actorIndex,
+          title: '¿Y Si Hacemos un Muñeco? — Mover a Anna o Elsa',
+          subtitle: 'Mueve a Anna o Elsa a cualquier locación.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: sisterOpts,
+          handlerKey: 'ph_snowman_move_sister',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
+    case 'ph_kristoff':
+    case 'ph_f_kristoff': {
+      const allyOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        l.allies.forEach((a) => {
+          target.locations.forEach((dest, toIdx) => {
+            if (toIdx !== fromIdx) {
+              allyOpts.push({
+                id: `${fromIdx}:${a.uid}:${toIdx}`,
+                label: `${a.name} → ${dest.name}`,
+                sublabel: `Desde ${l.name}`,
+              });
+            }
+          });
+        });
+      });
+      if (allyOpts.length === 0) return state;
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: actorIndex,
+          title: 'Kristoff — Mover Aliado',
+          subtitle: 'Al jugar a Kristoff, puedes mover un Aliado a cualquier locación.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: allyOpts,
+          allowSkip: true,
+          handlerKey: 'ph_kristoff_move_ally',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
+    case 'ph_sven':
+    case 'ph_f_sven': {
+      const heroOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          if (h.uid === card.uid) return;
+          target.locations.forEach((dest, toIdx) => {
+            if (toIdx !== fromIdx) {
+              heroOpts.push({
+                id: `${fromIdx}:${h.uid}:${toIdx}`,
+                label: `${h.name} → ${dest.name}`,
+                sublabel: `Desde ${l.name}`,
+              });
+            }
+          });
+        });
+      });
+      if (heroOpts.length === 0) return state;
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: actorIndex,
+          title: 'Sven — Mover otro Héroe',
+          subtitle: 'Al jugar a Sven, puedes mover a otro Héroe a cualquier locación.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: heroOpts,
+          allowSkip: true,
+          handlerKey: 'ph_sven_move_hero',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
     default:
       return null;
   }
@@ -604,6 +774,176 @@ export function resolvePhChoice(
         nvReplacePlayer(base, playerIndex, nextP),
         playerIndex,
         'Libre Soy otorgó +2 de Fuerza al Héroe elegido.',
+        'fate'
+      );
+    }
+    case 'ph_snowman_pick_hero': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const hero = tPlayer.fateDiscard.find((c) => c.uid === optionId);
+      if (!hero) return base;
+      return {
+        ...base,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: actorIndex,
+          title: `¿Y Si Hacemos un Muñeco? — Jugar a ${hero.name}`,
+          subtitle: 'Elige la locación donde jugar a este Héroe.',
+          options: tPlayer.locations.map((l, li) => ({
+            id: String(li),
+            label: l.name,
+            sublabel: `${pluralize(l.heroes.length, 'Héroe', 'Héroes')} aquí`,
+          })),
+          handlerKey: 'ph_snowman_pick_loc',
+          context: { targetIndex, actorIndex, heroUid: hero.uid },
+        }),
+      };
+    }
+    case 'ph_snowman_pick_loc': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const heroUid = context.heroUid as string;
+      const destIdx = Number(optionId);
+      const tPlayer = base.players[targetIndex];
+      const hero = tPlayer.fateDiscard.find((c) => c.uid === heroUid);
+      let nextState: GameState = base;
+      if (hero) {
+        const nextP: PlayerState = {
+          ...nvUpdateLocation(tPlayer, destIdx, (l) => ({
+            ...l,
+            heroes: [...l.heroes, hero],
+          })),
+          fateDiscard: tPlayer.fateDiscard.filter((c) => c.uid !== heroUid),
+        };
+        nextState = nvLog(
+          nvReplacePlayer(base, targetIndex, nextP),
+          actorIndex,
+          `¿Y Si Hacemos un Muñeco? jugó a ${hero.name} en ${nextP.locations[destIdx].name}.`,
+          'fate'
+        );
+      }
+      const afterP = nextState.players[targetIndex];
+      const sisterOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      afterP.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          if (h.defId === 'ph_f_anna' || h.defId === 'ph_f_elsa') {
+            afterP.locations.forEach((dest, toIdx) => {
+              if (toIdx !== fromIdx) {
+                sisterOpts.push({
+                  id: `${fromIdx}:${h.uid}:${toIdx}`,
+                  label: `Mover a ${h.name} → ${dest.name}`,
+                  sublabel: `Desde ${l.name}`,
+                });
+              }
+            });
+          }
+        });
+      });
+      if (sisterOpts.length === 0) return nextState;
+      return {
+        ...nextState,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: actorIndex,
+          title: '¿Y Si Hacemos un Muñeco? — Mover a Anna o Elsa',
+          subtitle: 'Si Anna o Elsa están en el Reino, mueve a una de ellas a cualquier locación.',
+          options: sisterOpts,
+          handlerKey: 'ph_snowman_move_sister',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
+    case 'ph_snowman_move_sister': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [fromStr, heroUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === heroUid);
+      if (!hero) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        heroes: l.heroes.filter((h) => h.uid !== heroUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, hero],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `¿Y Si Hacemos un Muñeco? movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'ph_erik_move_ally': {
+      const [fromStr, allyUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const ally = player.locations[fromIdx]?.allies.find((a) => a.uid === allyUid);
+      if (!ally) return base;
+      let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+        ...l,
+        allies: l.allies.filter((a) => a.uid !== allyUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        allies: [...l.allies, ally],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, playerIndex, nextP),
+        playerIndex,
+        `Erik movió a ${ally.name} a ${nextP.locations[toIdx].name}.`,
+        'action'
+      );
+    }
+    case 'ph_kristoff_move_ally': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [fromStr, allyUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const ally = tPlayer.locations[fromIdx]?.allies.find((a) => a.uid === allyUid);
+      if (!ally) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        allies: l.allies.filter((a) => a.uid !== allyUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        allies: [...l.allies, ally],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Kristoff movió a ${ally.name} a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'ph_sven_move_hero': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [fromStr, heroUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === heroUid);
+      if (!hero) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        heroes: l.heroes.filter((h) => h.uid !== heroUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, hero],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Sven movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
         'fate'
       );
     }

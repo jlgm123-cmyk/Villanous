@@ -479,6 +479,27 @@ export default function App() {
   const startNewGame = useCallback(() => {
     const derivedMode: GameMode = seats.some((s) => s.isAi) ? 'ai' : 'local';
     const newGame = createGame(seats, derivedMode, difficulty);
+    // Preload active boards, movers, card backs, and initial hand artwork in background
+    const preloadUrls = new Set<string>();
+    newGame.players.forEach((p) => {
+      const b = ASSETS.officialBoards[p.villainId];
+      if (b) preloadUrls.add(b);
+      const m = ASSETS.movers[p.villainId];
+      if (m) preloadUrls.add(m);
+      const vb = ASSETS.villainCardBacks[p.villainId];
+      if (vb) preloadUrls.add(vb);
+      const fb = ASSETS.fateCardBacks[p.villainId];
+      if (fb) preloadUrls.add(fb);
+      p.hand.forEach((c) => {
+        const ci = ASSETS.fullCardImages[c.defId];
+        if (ci) preloadUrls.add(ci);
+      });
+    });
+    preloadUrls.forEach((src) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
     aiStepGuardRef.current = { turnKey: '', steps: 0 };
     setGame(newGame);
     setViewingPlayerIndex(0);

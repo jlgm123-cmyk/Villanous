@@ -77,7 +77,7 @@ export function OnlineLobbyModal({
       role="dialog"
       aria-modal="true"
       aria-label="Multijugador Online"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
     >
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#C8A253]/50 bg-[#181222] text-[#F5EFE2] shadow-2xl p-5 space-y-4">
         {/* Header */}
@@ -183,25 +183,30 @@ export function OnlineLobbyModal({
                     </button>
                   ))}
                 </div>
-                <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] border border-white/10">
-                  {AI_DIFFICULTY_ORDER.map((diff) => {
-                    const meta = AI_DIFFICULTY_META[diff];
-                    return (
-                      <button
-                        key={diff}
-                        type="button"
-                        title={meta.description}
-                        onClick={() => onChangeDifficulty(diff)}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
-                          lobby.difficulty === diff
-                            ? 'bg-[#C8A253] text-[#140F1A]'
-                            : 'text-[#A99EB2] hover:text-white'
-                        }`}
-                      >
-                        {meta.label}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#D8C59B]">
+                    Dificultad de la IA
+                  </span>
+                  <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] border border-white/10">
+                    {AI_DIFFICULTY_ORDER.map((diff) => {
+                      const meta = AI_DIFFICULTY_META[diff];
+                      return (
+                        <button
+                          key={diff}
+                          type="button"
+                          title={meta.description}
+                          onClick={() => onChangeDifficulty(diff)}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                            lobby.difficulty === diff
+                              ? 'bg-[#C8A253] text-[#140F1A]'
+                              : 'text-[#A99EB2] hover:text-white'
+                          }`}
+                        >
+                          {meta.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}
@@ -398,27 +403,32 @@ export function OnlineLobbyModal({
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                    <div className="inline-flex items-center p-1 rounded-lg bg-[#120D1A] border border-white/10">
-                      {AI_DIFFICULTY_ORDER.map((diff) => {
-                        const meta = AI_DIFFICULTY_META[diff];
-                        return (
-                          <button
-                            key={diff}
-                            type="button"
-                            data-testid={`online-difficulty-${diff}`}
-                            title={meta.description}
-                            onClick={() => setDifficulty(diff)}
-                            className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
-                              difficulty === diff
-                                ? 'bg-[#C8A253] text-[#140F1A]'
-                                : 'text-[#A99EB2] hover:text-white'
-                            }`}
-                          >
-                            {meta.label}
-                          </button>
-                        );
-                      })}
+                  <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-semibold text-[#DED2E8]">
+                        Dificultad de la IA
+                      </span>
+                      <div className="inline-flex items-center p-1 rounded-lg bg-[#120D1A] border border-white/10">
+                        {AI_DIFFICULTY_ORDER.map((diff) => {
+                          const meta = AI_DIFFICULTY_META[diff];
+                          return (
+                            <button
+                              key={diff}
+                              type="button"
+                              data-testid={`online-difficulty-${diff}`}
+                              title={meta.description}
+                              onClick={() => setDifficulty(diff)}
+                              className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                                difficulty === diff
+                                  ? 'bg-[#C8A253] text-[#140F1A]'
+                                  : 'text-[#A99EB2] hover:text-white'
+                              }`}
+                            >
+                              {meta.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                     <button
                       type="button"

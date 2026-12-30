@@ -1,8 +1,11 @@
-import { pluralize } from './spanish';
+import { formatSpanishText, pluralize } from './spanish';
 import { ASSETS, PETE_GOAL_DEFS, VILLAINS } from './villains';
 import {
   canNewVillainTargetHero,
+  checkNewVillainEndTurnConditions,
   checkNewVillainKaasEyes,
+  checkNewVillainMoveConditions,
+  checkNewVillainOpponentConditions,
   getNewVillainAllyStrengthMod,
   getNewVillainCardCostMod,
   getNewVillainExtraActions,
@@ -10,6 +13,7 @@ import {
   getNewVillainObjectiveProgress,
   hasNewVillainFateItemCoveringTop,
   initNewVillainPlayer,
+  isNewVillainConditionKind,
   isNewVillainId,
   isNewVillainSlotBlocked,
   onNewVillainActivateCard,
@@ -22,6 +26,7 @@ import {
   onNewVillainMove,
   onNewVillainPlayCard,
   resolveNewVillainChoice,
+  resolveNewVillainConditionPrompt,
 } from './newVillains';
 export {
   resolveNewVillainChoice,
@@ -280,7 +285,7 @@ function appendLog(
     turn: state.turnNumber,
     actorName: actor.name,
     villainId: actor.villainId,
-    message,
+    message: formatSpanishText(message),
     kind,
   };
   return {
@@ -2998,7 +3003,7 @@ export function getLocationActionStates(player: PlayerState, locationIndex: numb
   const omnidroidBlock =
     isSyndromeOmnidroidBlockingLocation(player, locationIndex) ||
     hasNewVillainFateItemCoveringTop(loc);
-  return getLocationEffectiveActions(loc).map((slot) => {
+  const baseStates = getLocationEffectiveActions(loc).map((slot) => {
     const slotExtraBlocked = isNewVillainSlotBlocked(player, locationIndex, slot);
     const blocked = isActionBlocked(loc, slot, omnidroidBlock) || slotExtraBlocked;
     const used = player.usedActionSlotIds.includes(slot.id);
@@ -3014,6 +3019,38 @@ export function getLocationActionStates(player: PlayerState, locationIndex: numb
         (!blocked || (ignoreCover && !slotExtraBlocked) || viaSirHiss),
     };
   });
+
+  // Davy Jones — El Holandés Errante: when Davy Jones is at its location, allow 1 non-Fate action from any other location with Crew of the Flying Dutchman
+  if (
+    player.villainId === 'davy_jones' &&
+    player.currentLocation === locationIndex &&
+    !player.usedDutchmanRemoteThisTurn &&
+    loc.items.some((i) => i.defId === 'dj_the_flying_dutchman')
+  ) {
+    player.locations.forEach((otherLoc, otherIdx) => {
+      if (otherIdx === locationIndex || otherLoc.locked) return;
+      if (!otherLoc.allies.some((a) => a.defId === 'dj_crew_of_the_flying_dutchman')) return;
+      const otherOmni = hasNewVillainFateItemCoveringTop(otherLoc);
+      getLocationEffectiveActions(otherLoc).forEach((otherSlot) => {
+        if (otherSlot.type === 'fate') return;
+        const otherBlocked =
+          isActionBlocked(otherLoc, otherSlot, otherOmni) ||
+          isNewVillainSlotBlocked(player, otherIdx, otherSlot);
+        if (otherBlocked) return;
+        const remoteId = `dj_dutchman_remote_${otherIdx}_${otherSlot.id}`;
+        const used = player.usedActionSlotIds.includes(remoteId);
+        baseStates.push({
+          slot: { ...otherSlot, id: remoteId, position: 'bottom' },
+          blocked: false,
+          used,
+          viaSirHiss: false,
+          available: !used,
+        });
+      });
+    });
+  }
+
+  return baseStates;
 }
 
 export function getWicketSummary(player: PlayerState) {
@@ -3390,7 +3427,7 @@ export function getObjectiveProgress(player: PlayerState): ObjectiveProgress {
         destroyed:
           heroesLeft === 0
             ? '¡Omnidroide destruido y Reino limpio!'
-            : `v.10 Destruido · Faltan ${heroesLeft} Héroe(s)`,
+            : `v.10 Destruido · Faltan ${pluralize(heroesLeft, 'Héroe', 'Héroes')}`,
       };
       return {
         current: stepNum,
@@ -3418,7 +3455,7 @@ export function getObjectiveProgress(player: PlayerState): ObjectiveProgress {
         return {
           current: Math.min(4, impCount),
           target: 4,
-          label: `Impostores junto a Santa Clavos: ${impCount} / 4`,
+          label: `Impostores junto a Santa Atroz: ${impCount} / 4`,
           readyToWin: false,
         };
       }
@@ -3536,6 +3573,14 @@ export function getEligibleAlliesForHero(
         result.push({
           locIdx: adj,
           locName: `${adjLoc.name} (Velocípodo)`,
+          ally: a,
+          strength: getAllyEffectiveStrength(adjLoc, a, player),
+          isAdjacent: true,
+        });
+      } else if (a.defId === 'tm_fish_monster') {
+        result.push({
+          locIdx: adj,
+          locName: `${adjLoc.name} (Monstruo Pez)`,
           ally: a,
           strength: getAllyEffectiveStrength(adjLoc, a, player),
           isAdjacent: true,
@@ -4573,7 +4618,9 @@ function checkOpponentConditionTriggers(
   playedItemCard?: boolean,
   tookFateAction?: boolean,
   playedCardCost?: number,
-  tookPlayCardAction?: boolean
+  tookPlayCardAction?: boolean,
+  playedAllyStrength?: number,
+  tookVanquishAction?: boolean
 ): GameState {
   if (state.status !== 'playing' || state.pending) return state;
   const activeIdx = state.activePlayerIndex;
@@ -4589,7 +4636,9 @@ function checkOpponentConditionTriggers(
       playedItemCard,
       tookFateAction,
       playedCardCost,
-      tookPlayCardAction
+      tookPlayCardAction,
+      playedAllyStrength,
+      tookVanquishAction
     );
     if (next !== state) return next;
   }
@@ -4606,7 +4655,9 @@ function checkSingleOpponentConditionTriggers(
   playedItemCard?: boolean,
   tookFateAction?: boolean,
   playedCardCost?: number,
-  tookPlayCardAction?: boolean
+  tookPlayCardAction?: boolean,
+  playedAllyStrength?: number,
+  tookVanquishAction?: boolean
 ): GameState {
   const active = state.players[activeIdx];
   const opp = state.players[oppIdx];
@@ -6401,7 +6452,7 @@ function checkSingleOpponentConditionTriggers(
           stats: { ...state.stats, cardsPlayed },
         },
         oppIdx,
-        `¡Condición Y Una Cosa Más! ${opp.name} descarta ${toDisc.length} carta(s) y roba hasta 4.`,
+        `¡Condición Y Una Cosa Más! ${opp.name} descarta ${pluralize(toDisc.length, 'carta', 'cartas')} y roba hasta 4.`,
         'card'
       );
     } else {
@@ -6452,7 +6503,7 @@ function checkSingleOpponentConditionTriggers(
           stats: { ...state.stats, cardsPlayed },
         },
         oppIdx,
-        `¡Condición Algo se Rompió! ${opp.name} mueve ${moved} Héroe(s) al Cuarto de las Orugas.`,
+        `¡Condición Algo se Rompió! ${opp.name} mueve ${pluralize(moved, 'Héroe', 'Héroes')} al Cuarto de las Orugas.`,
         'card'
       );
       return checkLotsoInstantWin(after, oppIdx);
@@ -6911,7 +6962,7 @@ function checkSingleOpponentConditionTriggers(
             stats: { ...state.stats, cardsPlayed },
           },
           oppIdx,
-          `¡Condición ¿Qué Te Trajo Santa?! ${opp.name} descarta ${toDrop.length} carta(s) y roba ${drawnCount}.`,
+          `¡Condición ¿Qué Te Trajo Santa?! ${opp.name} descarta ${pluralize(toDrop.length, 'carta', 'cartas')} y roba ${drawnCount}.`,
           'card'
         );
       }
@@ -6927,6 +6978,18 @@ function checkSingleOpponentConditionTriggers(
       };
     }
   }
+
+  // 30. 7 New Villains Conditions
+  const nvCondNext = checkNewVillainOpponentConditions(state, activeIdx, oppIdx, {
+    defeatedHeroStrength,
+    powerGainedThisStep,
+    cardsDiscardedThisStep,
+    playedCardCost,
+    tookPlayCardAction,
+    playedAllyStrength,
+    tookVanquishAction,
+  });
+  if (nvCondNext !== state) return nvCondNext;
 
   return state;
 }
@@ -7006,11 +7069,19 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
       );
     }
     const resumePending = state.pending.resumePending ?? null;
-    return {
+    const endTurnAfter = Boolean(state.pending.endTurnAfterCondition);
+    const declinedNext: GameState = {
       ...state,
       pending: resumePending,
       declinedConditionUidsThisTurn: [...(state.declinedConditionUidsThisTurn ?? []), cardUid],
     };
+    return endTurnAfter && !declinedNext.pending ? endTurn(declinedNext) : declinedNext;
+  }
+
+  if (isNewVillainConditionKind(conditionKind)) {
+    const endTurnAfter = Boolean(state.pending.endTurnAfterCondition);
+    const resolved = resolveNewVillainConditionPrompt(state);
+    return endTurnAfter && !resolved.pending ? endTurn(resolved) : resolved;
   }
 
   if (conditionKind === 'devious') {
@@ -7474,7 +7545,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         stats: { ...state.stats, cardsPlayed },
       },
       playerIndex,
-      `¡Condición Algo se Rompió! ${opp.name} mueve ${moved} Héroe(s) al Cuarto de las Orugas.`,
+      `¡Condición Algo se Rompió! ${opp.name} mueve ${pluralize(moved, 'Héroe', 'Héroes')} al Cuarto de las Orugas.`,
       'card'
     );
     return checkLotsoInstantWin(after, playerIndex);
@@ -9083,6 +9154,8 @@ function markSlotUsed(player: PlayerState, slotId: string): PlayerState {
   return {
     ...player,
     usedActionSlotIds,
+    usedDutchmanRemoteThisTurn:
+      player.usedDutchmanRemoteThisTurn || slotId.startsWith('dj_dutchman_remote_'),
     usedSirHissCoveredActionThisTurn:
       player.usedSirHissCoveredActionThisTurn || usedBlockedViaSirHiss,
     cruellaWhateverItTakesActive: usedViaCruellaCard
@@ -9101,19 +9174,26 @@ export function triggerActionSlot(state: GameState, slotId: string): GameState {
   const player = state.players[pIdx];
   if (player.yzmaBeautySleepPlayedThisTurn) return state;
   const loc = player.locations[player.currentLocation];
-  const slot = getLocationEffectiveActions(loc).find((a) => a.id === slotId);
+  const actionState = getLocationActionStates(player, player.currentLocation).find(
+    (a) => a.slot.id === slotId
+  );
+  const slot = actionState?.slot ?? getLocationEffectiveActions(loc).find((a) => a.id === slotId);
   if (!slot) return state;
   if (player.usedActionSlotIds.includes(slotId)) return state;
-  const blocked = isActionBlocked(
-    loc,
-    slot,
-    isSyndromeOmnidroidBlockingLocation(player, player.currentLocation)
-  );
+  const blocked = actionState
+    ? actionState.blocked
+    : isActionBlocked(
+        loc,
+        slot,
+        isSyndromeOmnidroidBlockingLocation(player, player.currentLocation)
+      );
   if (
-    blocked &&
-    !player.ignoreHeroCoverThisTurn &&
-    !canUseSirHissCoveredAction(player, player.currentLocation) &&
-    !canUseCruellaWhateverItTakes(player, player.currentLocation)
+    actionState
+      ? !actionState.available
+      : blocked &&
+        !player.ignoreHeroCoverThisTurn &&
+        !canUseSirHissCoveredAction(player, player.currentLocation) &&
+        !canUseCruellaWhateverItTakes(player, player.currentLocation)
   ) {
     return state;
   }
@@ -11775,16 +11855,26 @@ export function resolvePlayCard(
         }
       }
     } else if (card.effectKey === 'pete_bandit') {
-      const extraBandit = remainingHand.find(
-        (c) => c.defId === 'pt_bandit' && c.uid !== card.uid
-      );
-      if (extraBandit && power >= 2) {
-        if (player.isAi) {
+      if (player.isAi) {
+        let chainedCount = 0;
+        while (power >= 2) {
+          const extraBandit = remainingHand.find(
+            (c) => c.defId === 'pt_bandit' && c.uid !== card.uid
+          );
+          if (!extraBandit) break;
           locations[targetLocationIndex].allies.push(extraBandit);
           remainingHand = remainingHand.filter((c) => c.uid !== extraBandit.uid);
           power -= 2;
-          logMsg += ` ¡Encadena otro Bandido en ${locations[targetLocationIndex].name} por 2 de Poder!`;
-        } else {
+          chainedCount += 1;
+        }
+        if (chainedCount > 0) {
+          logMsg += ` ¡Encadena ${chainedCount} Bandido${chainedCount > 1 ? 's' : ''} adicional${chainedCount > 1 ? 'es' : ''} en ${locations[targetLocationIndex].name} por ${chainedCount * 2} de Poder!`;
+        }
+      } else {
+        const extraBandit = remainingHand.find(
+          (c) => c.defId === 'pt_bandit' && c.uid !== card.uid
+        );
+        if (extraBandit && power >= 2) {
           nextPending = {
             type: 'pete_bandit_extra',
             slotId,
@@ -12072,7 +12162,7 @@ export function resolvePlayCard(
         }
         if (princeCard) {
           locations[3].fateItems = [...(locations[3].fateItems ?? []), princeCard];
-          logMsg = `Juega Invitación del Rey: desbloquea el Salón de Baile y coloca a El Príncipe allí.`;
+          logMsg = `Juega Invitación del Rey: desbloquea el Salón de Baile y coloca al Príncipe allí.`;
         } else {
           logMsg = `Juega Invitación del Rey: desbloquea el Salón de Baile.`;
         }
@@ -12093,7 +12183,7 @@ export function resolvePlayCard(
         power += actual;
         extraPowerGained += actual;
         const note = robinReduced ? ' (-1 por Robin Hood)' : '';
-        logMsg = `Juega ${card.name}: ${totalHeroes} Héroe(s) en el Reino, gana +${actual} de Poder${note}.`;
+        logMsg = `Juega ${card.name}: ${pluralize(totalHeroes, 'Héroe', 'Héroes')} en el Reino, gana +${actual} de Poder${note}.`;
         break;
       }
       case 'royal_taxes': {
@@ -12185,7 +12275,7 @@ export function resolvePlayCard(
         const { actual } = computePowerGainWithModifiers(player, allyCount);
         power += actual;
         extraPowerGained += actual;
-        logMsg = `¡Muy Feliz No Cumpleaños!: ${allyCount} Aliado(s) en tu Reino, ganas +${actual} de Poder.`;
+        logMsg = `¡Muy Feliz No Cumpleaños!: ${pluralize(allyCount, 'Aliado', 'Aliados')} en tu Reino, ganas +${actual} de Poder.`;
         break;
       }
       case 'off_with_heads': {
@@ -12220,7 +12310,7 @@ export function resolvePlayCard(
         const { actual } = computePowerGainWithModifiers(player, unitCount);
         power += actual;
         extraPowerGained += actual;
-        logMsg = `¡Yo Mando!: ${unitCount} Aliado(s) y Titán(es) en tu descarte, ganas +${actual} de Poder.`;
+        logMsg = `¡Yo Mando!: ${pluralize(unitCount, 'Aliado', 'Aliados')} y Titán(es) en tu descarte, ganas +${actual} de Poder.`;
         break;
       }
       case 'eye_of_fates': {
@@ -12367,7 +12457,7 @@ export function resolvePlayCard(
           ...player,
           fortunePile: [...(player.fortunePile ?? []), card],
         };
-        logMsg = `Juega Gobernar Nueva Orleans y la envía a la Pila de Fortuna (${player.fortunePile?.length ?? 1} carta(s) en Fortuna).`;
+        logMsg = `Juega Gobernar Nueva Orleans y la envía a la Pila de Fortuna (${pluralize(player.fortunePile?.length ?? 1, 'carta', 'cartas')} en Fortuna).`;
         break;
       }
       case 'friends_other_side': {
@@ -12380,7 +12470,7 @@ export function resolvePlayCard(
           ...player,
           fortunePile: [...(player.fortunePile ?? []), card],
         };
-        logMsg = `Juega Amigos del Más Allá: gana +${actual} de Poder y entra en la Pila de Fortuna (${player.fortunePile?.length ?? 1} carta(s)).`;
+        logMsg = `Juega Amigos del Más Allá: gana +${actual} de Poder y entra en la Pila de Fortuna (${pluralize(player.fortunePile?.length ?? 1, 'carta', 'cartas')}).`;
         break;
       }
       case 'gothel_bad_guy': {
@@ -12715,7 +12805,7 @@ export function resolvePlayCard(
           player = { ...player, villainDeck: sh.shuffled };
           rngSeed = sh.nextSeed;
           villainDiscard = [card];
-          logMsg = `Juega ${card.name}: baraja ${priorDisc.length} carta(s) del descarte de nuevo en su mazo.`;
+          logMsg = `Juega ${card.name}: baraja ${pluralize(priorDisc.length, 'carta', 'cartas')} del descarte de nuevo en su mazo.`;
         } else {
           logMsg = `Juega ${card.name}, pero su descarte estaba vacío.`;
         }
@@ -12923,9 +13013,9 @@ export function resolvePlayCard(
         villainDiscard = disc;
         if (foundAlly) {
           remainingHand = [...remainingHand, foundAlly];
-          logMsg = `Intimidante: revela ${revealed.length} carta(s), añade a ${foundAlly.name} a la mano y descarta el resto.`;
+          logMsg = `Intimidante: revela ${pluralize(revealed.length, 'carta', 'cartas')}, añade a ${foundAlly.name} a la mano y descarta el resto.`;
         } else {
-          logMsg = `Intimidante: revela ${revealed.length} carta(s), pero no encontró ningún Aliado.`;
+          logMsg = `Intimidante: revela ${pluralize(revealed.length, 'carta', 'cartas')}, pero no encontró ningún Aliado.`;
         }
         if (!player.isAi) {
           nextPending = {
@@ -13273,7 +13363,7 @@ export function resolvePlayCard(
         const fDisc = [...player.fateDiscard];
         const slipNames = summonLtGlassSlippers(locations, fDeck, fDisc);
         player = { ...player, fateDeck: fDeck, fateDiscard: fDisc };
-        logMsg = `¡Medianoche! Derrota a ${defeatedCount} Héroe(s)${
+        logMsg = `¡Medianoche! Derrota a ${pluralize(defeatedCount, 'Héroe', 'Héroes')}${
           defeatedBallGown ? ' (incl. Cenicienta con Vestido de Gala)' : ''
         }${slipNames.length > 0 ? ` y juega ${slipNames.join(' y ')}` : ''}.`;
         break;
@@ -13471,7 +13561,7 @@ export function resolvePlayCard(
           count += 1;
           return { ...h, lotsoStrengthTokens: (h.lotsoStrengthTokens ?? 0) + 1 };
         });
-        logMsg = `Encerrados: ${count} Héroe(s) en el Cuarto de las Orugas obtienen -1 de Fuerza.`;
+        logMsg = `Encerrados: ${pluralize(count, 'Héroe', 'Héroes')} en el Cuarto de las Orugas obtienen -1 de Fuerza.`;
         break;
       }
       case 'lotso_new_toys': {
@@ -13588,7 +13678,7 @@ export function resolvePlayCard(
         break;
       }
       case 'oogie_impostor': {
-        logMsg = `Impostor de Santa Clavos: tira los dados...`;
+        logMsg = `Impostor de Santa Atroz: tira los dados...`;
         break;
       }
       case 'oogie_making_christmastime': {
@@ -13622,7 +13712,7 @@ export function resolvePlayCard(
           fateDiscard: nextP.fateDiscard,
           villainDeck: nextP.villainDeck,
         };
-        logMsg = `Son Vacaciones: descarta ${discardedFates.length} carta(s) de Destino (${heroCount} Héroe(s)) y roba ${drew} carta(s).`;
+        logMsg = `Son Vacaciones: descarta ${pluralize(discardedFates.length, 'carta', 'cartas')} de Destino (${pluralize(heroCount, 'Héroe', 'Héroes')}) y roba ${pluralize(drew, 'carta', 'cartas')}.`;
         break;
       }
       case 'oogie_bagged_him': {
@@ -13670,7 +13760,7 @@ export function resolvePlayCard(
                 fateDiscard: nextP.fateDiscard,
                 villainDeck: nextP.villainDeck,
               };
-              logMsg = `¡Esta Vez, Lo Metimos en el Saco! Juega ${pick.name} gratis: descarta ${res.drawn.length} de Destino (${heroCount} Héroe(s)) y roba ${drew}.`;
+              logMsg = `¡Esta Vez, Lo Metimos en el Saco! Juega ${pick.name} gratis: descarta ${res.drawn.length} de Destino (${pluralize(heroCount, 'Héroe', 'Héroes')}) y roba ${drew}.`;
             } else {
               villainDiscard.push(pick);
               const updatedPlayerBag: PlayerState = markSlotUsed(
@@ -13868,7 +13958,8 @@ export function resolvePlayCard(
     card.type === 'item',
     undefined,
     mapPay.costToPay,
-    true
+    true,
+    card.type === 'ally' ? (card.strength ?? 0) : undefined
   );
 }
 
@@ -16630,7 +16721,7 @@ export function resolveTheCardsWillTellStep(
     logMsg = `Fortuna de Espíritus de Sombra: pierde ${lost} de Poder y se descarta.`;
   } else if (chosen.effectKey === 'shadow_man') {
     locations[0].allies.push(chosen);
-    logMsg = 'Fortuna de El Hombre Sombra: entra en juego gratis en el Emporio Vudú.';
+    logMsg = 'Fortuna del Hombre Sombra: entra en juego gratis en el Emporio Vudú.';
   } else if (chosen.effectKey === 'sleight_of_hand') {
     villainDiscard.push(chosen);
     const topThree: CardInstance[] = [];
@@ -17237,7 +17328,7 @@ export function resolveFacilierScryFortune(
     },
     actorPlayerIndex,
     sentToFortune.length > 0
-      ? `${sourceName}: envía ${sentToFortune.map((c) => c.name).join(', ')} a la Pila de Fortuna y devuelve ${orderedBack.length} carta(s) a la cima del mazo.`
+      ? `${sourceName}: envía ${sentToFortune.map((c) => c.name).join(', ')} a la Pila de Fortuna y devuelve ${pluralize(orderedBack.length, 'carta', 'cartas')} a la cima del mazo.`
       : `${sourceName}: devuelve las ${orderedBack.length} cartas a la cima del mazo del Dr. Facilier.`,
     'fate'
   );
@@ -17876,6 +17967,16 @@ export function resolveFateChoice(
     Boolean(state.pending.sleepyCanPlayBoth) &&
     !state.pending.sleepySecondCardPending &&
     discarded.length === 1;
+  const keepSecondCardForErnestoRivera =
+    target.villainId === 'ernesto_de_la_cruz' &&
+    !state.pending.sleepySecondCardPending &&
+    discarded.length === 1 &&
+    chosen.type === 'hero' &&
+    discarded[0].type === 'hero' &&
+    (chosen.defId === 'ed_f_rivera_ancestors' ||
+      chosen.defId === 'ed_f_rivera_family' ||
+      discarded[0].defId === 'ed_f_rivera_ancestors' ||
+      discarded[0].defId === 'ed_f_rivera_family');
   const keepOtherForGastonRose =
     chosen.effectKey === 'gaston_the_rose' &&
     !state.pending.gastonRosePhase &&
@@ -17928,7 +18029,12 @@ export function resolveFateChoice(
   let targetOmnidroidSide = target.omnidroidSide;
   let rngSeed = state.rngSeed;
   const targetFateDiscard = [...target.fateDiscard];
-  if (!keepSecondCardForSleepy && !keepOtherForGastonRose && !keepOtherForSyndromeTeamwork) {
+  if (
+    !keepSecondCardForSleepy &&
+    !keepSecondCardForErnestoRivera &&
+    !keepOtherForGastonRose &&
+    !keepOtherForSyndromeTeamwork
+  ) {
     for (const dc of discarded) {
       if (target.villainId === 'yzma' && dc.effectKey === 'yzma_kuzco' && targetYzmaFateDecks) {
         const res = shuffleAndDealYzmaFateDecks(targetYzmaFateDecks, [0, 1, 2, 3], [dc], rngSeed);
@@ -18108,7 +18214,7 @@ export function resolveFateChoice(
             const cleanRes = discardAllyWithCleanup(a, targetVillainDiscard, targetFateDiscard);
             if (cleanRes.wasGazeem) gazeemDiscarded = true;
           }
-          msg += ` El Príncipe Felipe descarta ${alliesHere.length} Aliado(s) de ${destLoc.name}.${triggerGazeemIfNeeded(gazeemDiscarded)}`;
+          msg += ` El Príncipe Felipe descarta ${pluralize(alliesHere.length, 'Aliado', 'Aliados')} de ${destLoc.name}.${triggerGazeemIfNeeded(gazeemDiscarded)}`;
         }
       }
     } else if (enteredHero.effectKey === 'steal_item_on_enter') {
@@ -18504,7 +18610,7 @@ export function resolveFateChoice(
       const heroCount = locations.reduce((sum, l) => sum + l.heroes.length, 0);
       const lost = Math.min(targetPoison, heroCount);
       targetPoison -= lost;
-      msg += ` Feliz hace perder ${lost} de Veneno (${heroCount} Héroe(s) en el Reino).`;
+      msg += ` Feliz hace perder ${lost} de Veneno (${pluralize(heroCount, 'Héroe', 'Héroes')} en el Reino).`;
     } else if (enteredHero.effectKey === 'sneezy_discard_item') {
       // Official Sneezy: "When Sneezy is played, you may discard one Item from his location."
       if (destLoc.items.length > 0) {
@@ -19195,7 +19301,7 @@ export function resolveFateChoice(
               }
             }
           }
-          if (movedCount > 0) msg += ` Doli reubica ${movedCount} Héroe(s) en el Reino.`;
+          if (movedCount > 0) msg += ` Doli reubica ${pluralize(movedCount, 'Héroe', 'Héroes')} en el Reino.`;
         } else {
           const doliPending: PendingInteraction = {
             type: 'hk_doli_move_heroes',
@@ -19205,7 +19311,7 @@ export function resolveFateChoice(
             resumePending: nextPending,
           };
           nextPending = doliPending;
-          msg += ' Puedes mover cada Héroe en el Reino de El Rey del Mal a cualquier otra locación.';
+          msg += ' Puedes mover cada Héroe en el Reino del Rey del Mal a cualquier otra locación.';
         }
       }
     } else if (enteredHero.effectKey === 'hk_witches') {
@@ -19213,11 +19319,11 @@ export function resolveFateChoice(
       if (target.isAi) {
         if (targetPower >= 2) {
           targetPower -= 2;
-          msg += ' Las Brujas de Morva obligan a El Rey del Mal a perder 2 de Poder.';
+          msg += ' Las Brujas de Morva obligan al Rey del Mal a perder 2 de Poder.';
         } else {
           const toDisc = targetHand.splice(0, Math.min(2, targetHand.length));
           targetVillainDiscard.push(...toDisc);
-          msg += ` Las Brujas de Morva obligan a El Rey del Mal a descartar ${toDisc.length} carta(s).`;
+          msg += ` Las Brujas de Morva obligan al Rey del Mal a descartar ${pluralize(toDisc.length, 'carta', 'cartas')}.`;
         }
       } else {
         nextPending = {
@@ -19474,9 +19580,9 @@ export function resolveFateChoice(
     const discardedImp = pile.pop();
     if (discardedImp) {
       targetVillainDiscard.push(discardedImp);
-      logMsg = `Destino (Efecto): Jack Skellington descarta ${discardedImp.name} de la pila junto a Santa Clavos.`;
+      logMsg = `Destino (Efecto): Jack Skellington descarta ${discardedImp.name} de la pila junto a Santa Atroz.`;
     } else {
-      logMsg = `Destino (Efecto): Jack Skellington se descarta al Destino (no había Impostores junto a Santa Clavos).`;
+      logMsg = `Destino (Efecto): Jack Skellington se descarta al Destino (no había Impostores junto a Santa Atroz).`;
     }
     target = { ...target, oogieImpostorPile: pile };
   } else if (chosen.type === 'hero') {
@@ -20982,7 +21088,7 @@ export function resolveFateChoice(
     } else if (chosen.effectKey === 'hk_gurgis_sacrifice') {
       if (targetCauldronState === 'power') {
         targetCauldronState = 'cauldron';
-        logMsg = 'Destino: ¡El Sacrificio de Gurgi! Voltea El Poder del Caldero Negro de vuelta al lado de El Caldero Negro.';
+        logMsg = 'Destino: ¡El Sacrificio de Gurgi! Voltea El Poder del Caldero Negro de vuelta al lado del Caldero Negro.';
       } else {
         logMsg = 'Destino: El Sacrificio de Gurgi (El Poder del Caldero Negro no estaba boca arriba).';
       }
@@ -21158,7 +21264,7 @@ export function resolveFateChoice(
           }
         }
       }
-      logMsg = `Destino: Andy Nos Está Buscando otorga +2 de Fuerza a ${buffed} Héroe(s).`;
+      logMsg = `Destino: Andy Nos Está Buscando otorga +2 de Fuerza a ${pluralize(buffed, 'Héroe', 'Héroes')}.`;
     } else if (chosen.effectKey === 'lotso_daisys_locket') {
       let discardedBB = false;
       for (const l of locations) {
@@ -21228,7 +21334,7 @@ export function resolveFateChoice(
           }
         }
       }
-      logMsg = `Destino: Eso Estuvo Increíble descarta ${discCount} carta(s) del Reino de ${target.name} (Control Remoto y Omnidroide permanecen).`;
+      logMsg = `Destino: Eso Estuvo Increíble descarta ${pluralize(discCount, 'carta', 'cartas')} del Reino de ${target.name} (Control Remoto y Omnidroide permanecen).`;
     } else if (chosen.effectKey === 'syn_monologuing') {
       const discardCount = Math.min(3, targetHand.length);
       if (discardCount === 0) {
@@ -21236,7 +21342,7 @@ export function resolveFateChoice(
       } else if (targetHand.length <= 3) {
         targetVillainDiscard.push(...targetHand);
         targetHand = [];
-        logMsg = `Destino: Monologando obliga a ${target.name} a descartar ${discardCount} carta(s) de su mano.`;
+        logMsg = `Destino: Monologando obliga a ${target.name} a descartar ${pluralize(discardCount, 'carta', 'cartas')} de su mano.`;
       } else if (target.isAi) {
         const keepScore = (c: CardInstance) =>
           c.effectKey === 'syn_remote'
@@ -21486,10 +21592,14 @@ export function resolveFateChoice(
     }
   }
 
-  if (keepSecondCardForSleepy && !nextPending) {
-    const dualSourceName = revealedCards.some((c) => c.effectKey === 'ray_play_both')
-      ? 'Ray'
-      : 'Dormilón';
+  if ((keepSecondCardForSleepy || keepSecondCardForErnestoRivera) && !nextPending) {
+    const dualSourceName = keepSecondCardForErnestoRivera
+      ? revealedCards.some((c) => c.defId === 'ed_f_rivera_ancestors')
+        ? 'Ancestros Rivera'
+        : 'Familia Rivera'
+      : revealedCards.some((c) => c.effectKey === 'ray_play_both')
+        ? 'Ray'
+        : 'Dormilón';
     nextPending = {
       type: 'fate_choose',
       slotId,
@@ -22291,7 +22401,7 @@ export function resolveVanquish(
         }
       } else if (hero.effectKey === 'gaston_beast') {
         if (belleStillInPlay) {
-          specialDefeatNote += ' Bella impide retirar los Obstáculos de El Castillo de la Bestia.';
+          specialDefeatNote += ' Bella impide retirar los Obstáculos del Castillo de la Bestia.';
         } else {
           const cleared = locations[3].obstacles ?? 0;
           locations[3].obstacles = 0;
@@ -22334,7 +22444,7 @@ export function resolveVanquish(
         nextVillainDeck = dRes.player.villainDeck;
         nextVillainDiscard = dRes.player.villainDiscard;
         rngSeed = dRes.nextSeed;
-        specialDefeatNote += ` Arañas otorga +${actual} de Poder y roba ${drewCount} carta(s).`;
+        specialDefeatNote += ` Arañas otorga +${actual} de Poder y roba ${pluralize(drewCount, 'carta', 'cartas')}.`;
       }
       if (hero.effectKey === 'oogie_mayor') {
         const rev = revealFateUntilHero(
@@ -22623,7 +22733,9 @@ export function resolveVanquish(
     undefined,
     undefined,
     fromCardPaidCost > 0 ? fromCardPaidCost : undefined,
-    Boolean(fromCardUid) ? true : undefined
+    Boolean(fromCardUid) ? true : undefined,
+    undefined,
+    true
   );
 }
 
@@ -22678,7 +22790,8 @@ export function resolveMoveAllyOrItem(
   if (ally && !canEnterLtLocation(player, toLocationIndex, 'ally')) return state;
 
   const isRoadster = Boolean(item && item.effectKey === 'cruella_roadster');
-  if (!isRoadster && Math.abs(fromLocationIndex - toLocationIndex) !== 1) return state;
+  const isJayMove = Boolean(ally && slotId.startsWith('ss_jay_move_'));
+  if (!isRoadster && !isJayMove && Math.abs(fromLocationIndex - toLocationIndex) !== 1) return state;
 
   let movedName = '';
   let powerDelta = 0;
@@ -23901,7 +24014,7 @@ export function resolveActivateCard(
       const { actual } = computePowerGainWithModifiers(player, capped);
       power += actual;
       extraPower += actual;
-      logMsg = `La Caja activada: ${heroDiscardCount} Héroe(s) en tu descarte de Destino, ganas +${actual} de Poder.`;
+      logMsg = `La Caja activada: ${pluralize(heroDiscardCount, 'Héroe', 'Héroes')} en tu descarte de Destino, ganas +${actual} de Poder.`;
       break;
     }
     case 'throne_activate': {
@@ -24118,6 +24231,12 @@ export function resolveDiscardCards(state: GameState, cardUids: string[]): GameS
 export function endTurn(state: GameState): GameState {
   if (state.status !== 'playing' || state.phase !== 'actions' || state.pending) {
     return state;
+  }
+
+  const afterEndCond = checkNewVillainEndTurnConditions(state);
+  if (afterEndCond !== state) {
+    if (afterEndCond.pending) return afterEndCond;
+    state = afterEndCond;
   }
 
   const pIdx = state.activePlayerIndex;
@@ -25597,7 +25716,7 @@ export function resolveYzmaPickFateDeck(state: GameState, deckIndex: number): Ga
             },
       },
       pIdx,
-      `Juega ¡A por ellos! en ${player.locations[deckIndex].name}: juega ${heroes.length} Héroe(s)${wrongLevers.length > 0 ? `, activa ${wrongLevers.length} ¡Palanca Equivocada!` : ''}, devuelve ${rest.length} cartas.`,
+      `Juega ¡A por ellos! en ${player.locations[deckIndex].name}: juega ${pluralize(heroes.length, 'Héroe', 'Héroes')}${wrongLevers.length > 0 ? `, activa ${wrongLevers.length} ¡Palanca Equivocada!` : ''}, devuelve ${rest.length} cartas.`,
       'card'
     );
   }
@@ -26014,6 +26133,9 @@ export function checkOpponentCruelCondition(state: GameState): GameState {
         },
       };
     }
+
+    const kcMoveCond = checkNewVillainMoveConditions(state, oppIdx);
+    if (kcMoveCond !== state) return kcMoveCond;
   }
   return state;
 }
@@ -27167,7 +27289,7 @@ export function resolvePeteSneakyPeteScry(
       pending: null,
     },
     pIdx,
-    `Pedro el Furtivo: descarta ${discCards.length} carta(s) y recoloca ${returnedCards.length} en el mazo.`,
+    `Pedro el Furtivo: descarta ${pluralize(discCards.length, 'carta', 'cartas')} y recoloca ${returnedCards.length} en el mazo.`,
     'card'
   );
 }
@@ -28012,7 +28134,7 @@ export function resolveGastonHuntersInstinct(
     }
   } else if (hero.effectKey === 'gaston_beast') {
     if (belleStillInPlay) {
-      specialNote = ' Bella impide retirar los Obstáculos de El Castillo de la Bestia.';
+      specialNote = ' Bella impide retirar los Obstáculos del Castillo de la Bestia.';
     } else {
       const cleared = locations[3].obstacles ?? 0;
       locations[3].obstacles = 0;
@@ -28511,7 +28633,7 @@ export function resolveHkWitchesChoice(
           pending: resumePending ?? null,
         },
         playerIndex,
-        'Las Brujas de Morva obligan a El Rey del Mal a perder 2 de Poder.',
+        'Las Brujas de Morva obligan al Rey del Mal a perder 2 de Poder.',
         'fate'
       );
     }
@@ -28529,7 +28651,7 @@ export function resolveHkWitchesChoice(
           pending: resumePending ?? null,
         },
         playerIndex,
-        `Las Brujas de Morva obligan a El Rey del Mal a descartar ${discCount} carta(s).`,
+        `Las Brujas de Morva obligan al Rey del Mal a descartar ${pluralize(discCount, 'carta', 'cartas')}.`,
         'fate'
       );
     }
@@ -28562,7 +28684,7 @@ export function resolveHkWitchesChoice(
         pending: resumePending ?? null,
       },
       playerIndex,
-      `Las Brujas de Morva obligan a El Rey del Mal a descartar ${discarded.map((c) => c.name).join(', ')}.`,
+      `Las Brujas de Morva obligan al Rey del Mal a descartar ${discarded.map((c) => c.name).join(', ')}.`,
       'fate'
     );
   }
@@ -29063,7 +29185,7 @@ export function resolveLtAndOneMoreDiscard(
       pending: resumePending ?? null,
     },
     playerIndex,
-    `Y Una Cosa Más: descarta ${toDisc.length} carta(s) y roba hasta 4.`,
+    `Y Una Cosa Más: descarta ${pluralize(toDisc.length, 'carta', 'cartas')} y roba hasta 4.`,
     'card'
   );
 }
@@ -30440,7 +30562,7 @@ export function resolveOogieDiceConfirm(state: GameState): GameState {
     if (success) {
       if (isOogieJackInPlay({ ...player, locations })) {
         oogieJackStrengthMod -= 1;
-        logMsg = `Impostor de Santa Clavos (${total} ≥ 7): Jack Skellington ya está en el Reino, así que su Fuerza se reduce en -1.`;
+        logMsg = `Impostor de Santa Atroz (${total} ≥ 7): Jack Skellington ya está en el Reino, así que su Fuerza se reduce en -1.`;
       } else if (impCard) {
         villainDiscard.splice(cardIdx, 1);
         oogieImpostorPile.push(impCard);
@@ -30468,16 +30590,16 @@ export function resolveOogieDiceConfirm(state: GameState): GameState {
               attachedItems: [...(jackCard.attachedItems ?? [])],
               stolenItems: [...(jackCard.stolenItems ?? [])],
             });
-            logMsg = `¡4 Impostores junto a Santa Clavos (${total} ≥ 7)! Santa Clavos sale del juego y ¡Jack Skellington entra en Guarida de Oogie Boogie!`;
+            logMsg = `¡4 Impostores junto a Santa Atroz (${total} ≥ 7)! Santa Atroz sale del juego y ¡Jack Skellington entra en Guarida de Oogie Boogie!`;
           } else {
-            logMsg = `¡4 Impostores junto a Santa Clavos (${total} ≥ 7)! Santa Clavos sale del juego.`;
+            logMsg = `¡4 Impostores junto a Santa Atroz (${total} ≥ 7)! Santa Atroz sale del juego.`;
           }
         } else {
-          logMsg = `Impostor de Santa Clavos (${total} ≥ 7): colocado junto a Santa Clavos (${oogieImpostorPile.length} / 4).`;
+          logMsg = `Impostor de Santa Atroz (${total} ≥ 7): colocado junto a Santa Atroz (${oogieImpostorPile.length} / 4).`;
         }
       }
     } else {
-      logMsg = `Impostor de Santa Clavos (${total} ≤ 6): se descarta.`;
+      logMsg = `Impostor de Santa Atroz (${total} ≤ 6): se descarta.`;
     }
 
     const updatedPlayer: PlayerState = {
@@ -30809,7 +30931,7 @@ export function resolveOogieBaggedHimPick(
         stats: { ...state.stats, cardsPlayed },
       },
       pIdx,
-      `¡Esta Vez, Lo Metimos en el Saco! Juega ${picked.name} gratis: descarta ${res.drawn.length} de Destino (${heroCount} Héroe(s)) y roba ${drew}.`,
+      `¡Esta Vez, Lo Metimos en el Saco! Juega ${picked.name} gratis: descarta ${res.drawn.length} de Destino (${pluralize(heroCount, 'Héroe', 'Héroes')}) y roba ${drew}.`,
       'card'
     );
     return checkOpponentConditionTriggers(
@@ -31022,7 +31144,7 @@ export function resolveOogieSantaDiscard(
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
-    `¡Condición ¿Qué Te Trajo Santa?! Descarta ${dropped.length} carta(s) y roba ${drewCount}.`,
+    `¡Condición ¿Qué Te Trajo Santa?! Descarta ${pluralize(dropped.length, 'carta', 'cartas')} y roba ${drewCount}.`,
     'card'
   );
 }

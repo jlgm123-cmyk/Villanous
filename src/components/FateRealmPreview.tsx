@@ -49,7 +49,7 @@ function MiniCardVisual({
   return (
     <div
       className={`relative rounded overflow-hidden border shadow-md bg-[#161121] shrink-0 ${borderColor} ${
-        compact ? 'w-[34px] h-[48px]' : 'w-[54px] h-[76px] sm:w-[62px] sm:h-[86px]'
+        compact ? 'w-[34px] h-[48px]' : 'w-[44px] h-[62px] sm:w-[52px] sm:h-[72px]'
       }`}
       title={name}
     >
@@ -221,11 +221,11 @@ export function FateRealmPreview({
             className={`rounded overflow-hidden border border-[#A3E635]/80 shadow ${
               isCompact ? 'w-[34px] h-[48px]' : 'w-[52px] h-[74px]'
             }`}
-            title={`Santa Clavos Prisionero (Impostores: ${targetPlayer.oogieImpostorPile?.length ?? 0}/4)`}
+            title={`Santa Atroz Prisionero (Impostores: ${targetPlayer.oogieImpostorPile?.length ?? 0}/4)`}
           >
             <img
               src={ASSETS.oogieSandyClawsTile}
-              alt="Santa Clavos"
+              alt="Santa Atroz"
               className="w-full h-full object-cover"
             />
           </div>
@@ -373,8 +373,12 @@ export function FateRealmPreview({
                           alt={`Ficha de ${def.name}`}
                           referrerPolicy="no-referrer"
                           className={`${
-                            isCompact ? 'h-8' : 'h-12 sm:h-14'
-                          } w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)]`}
+                            isCompact ? 'h-8' : 'h-11 sm:h-12'
+                          } ${
+                            def.id === 'maleficent'
+                              ? 'aspect-square rounded-full overflow-hidden object-cover border border-[#86EFAC]/70 bg-[#100C17]'
+                              : 'w-auto object-contain'
+                          } drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)]`}
                         />
                       ) : (
                         <VillainPawn

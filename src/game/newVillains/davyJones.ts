@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   ActionSlot,
   CardInstance,
@@ -261,6 +262,43 @@ export function onDjHeroDefeated(
   return cur;
 }
 
+export function onDjMaccusUsedInVanquish(
+  state: GameState,
+  playerIndex: number,
+  locIdx: number,
+  maccus: CardInstance
+): GameState {
+  const player = state.players[playerIndex];
+  const otherAllies: Array<{ locIdx: number; ally: CardInstance }> = [];
+  player.locations.forEach((l, li) => {
+    l.allies.forEach((a) => {
+      if (a.uid !== maccus.uid) otherAllies.push({ locIdx: li, ally: a });
+    });
+  });
+  if (otherAllies.length === 0) return state;
+  return {
+    ...state,
+    pending: nvMakeChoice({
+      villainId: 'davy_jones',
+      actorPlayerIndex: playerIndex,
+      title: 'Primer Oficial Maccus — Sustituir Descarte',
+      subtitle: 'Puedes descartar otro Aliado de tu Reino en lugar de Primer Oficial Maccus.',
+      cardName: maccus.name,
+      cardDefId: maccus.defId,
+      options: otherAllies.map(({ locIdx: li, ally }) => ({
+        id: `${li}:${ally.uid}`,
+        label: `Descartar a ${ally.name} (Fuerza ${ally.strength ?? 1})`,
+        sublabel: `En ${player.locations[li].name} — conservar a Maccus en ${player.locations[locIdx].name}`,
+      })),
+      allowSkip: true,
+      skipLabel: 'Descartar a Maccus normalmente',
+      handlerKey: 'dj_maccus_keep_swap',
+      context: { playerIndex, maccusUid: maccus.uid, maccusLocIdx: locIdx },
+      resumePending: state.pending ?? null,
+    }),
+  };
+}
+
 export function onDjHadrasDiscarded(state: GameState, playerIndex: number): GameState {
   const player = state.players[playerIndex];
   const facedownHeroes: Array<{ hero: FateCardInstance; locName: string }> = [];
@@ -393,7 +431,7 @@ export function handleDjPlayCard(
           options: curPlayer.locations.map((l, idx) => ({
             id: String(idx),
             label: l.name,
-            sublabel: `${l.heroes.length} Héroe(s) aquí`,
+            sublabel: `${pluralize(l.heroes.length, 'Héroe', 'Héroes')} aquí`,
           })),
           handlerKey: 'dj_fear_death_place',
           context: { playerIndex, heroCard: foundHero },
@@ -486,7 +524,7 @@ export function handleDjPlayCard(
           villainId: 'davy_jones',
           actorPlayerIndex: playerIndex,
           title: '¡Despertad al Kraken!',
-          subtitle: 'Elige un Aliado en juego para descartar y jugar gratis a El Kraken en tu locación.',
+          subtitle: 'Elige un Aliado en juego para descartar y jugar gratis al Kraken en tu locación.',
           cardName: card.name,
           cardDefId: card.defId,
           options: allies.map(({ locIdx: li, ally }) => ({
@@ -566,6 +604,62 @@ export function handleDjFateCard(
       }
       return nextState;
     }
+    case 'dj_f_where_does_it_point': {
+      const withTreasureOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      const withoutTreasureOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          const hasT = Boolean(getDjHeroTreasure(target, h.uid));
+          target.locations.forEach((dest, toIdx) => {
+            if (toIdx !== fromIdx) {
+              const opt = {
+                id: `${fromIdx}:${h.uid}:${toIdx}`,
+                label: `${h.name} → ${dest.name}`,
+                sublabel: `Desde ${l.name}`,
+              };
+              if (hasT) withTreasureOpts.push(opt);
+              else withoutTreasureOpts.push(opt);
+            }
+          });
+        });
+      });
+      if (withTreasureOpts.length > 0) {
+        return {
+          ...state,
+          pending: nvMakeChoice({
+            villainId: 'davy_jones',
+            actorPlayerIndex: actorIndex,
+            title: '¿Hacia Dónde Apunta? (1/2)',
+            subtitle: 'Puedes mover un Héroe CON ficha de Tesoro a cualquier locación.',
+            cardName: card.name,
+            cardDefId: card.defId,
+            options: withTreasureOpts,
+            allowSkip: true,
+            skipLabel: 'Omitir (pasar a Héroe sin Tesoro)',
+            handlerKey: 'dj_where_point_step1',
+            context: { targetIndex, actorIndex },
+          }),
+        };
+      }
+      if (withoutTreasureOpts.length > 0) {
+        return {
+          ...state,
+          pending: nvMakeChoice({
+            villainId: 'davy_jones',
+            actorPlayerIndex: actorIndex,
+            title: '¿Hacia Dónde Apunta?',
+            subtitle: 'Puedes mover un Héroe SIN ficha de Tesoro a cualquier locación.',
+            cardName: card.name,
+            cardDefId: card.defId,
+            options: withoutTreasureOpts,
+            allowSkip: true,
+            handlerKey: 'dj_where_point_step2',
+            context: { targetIndex, actorIndex },
+          }),
+        };
+      }
+      return nvLog(state, actorIndex, '¿Hacia Dónde Apunta?: no hay Héroes para mover.', 'fate');
+    }
     default:
       return null;
   }
@@ -583,7 +677,45 @@ export function resolveDjChoice(
     (context.playerIndex as number) ?? (context.targetIndex as number) ?? state.activePlayerIndex;
   const player = base.players[playerIndex];
 
-  if (optionId === '__skip__') return base;
+  if (optionId === '__skip__') {
+    if (handlerKey === 'dj_where_point_step1') {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const withoutTreasureOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      tPlayer.locations.forEach((l, fromIdx) => {
+        l.heroes.forEach((h) => {
+          if (!getDjHeroTreasure(tPlayer, h.uid)) {
+            tPlayer.locations.forEach((dest, toIdx) => {
+              if (toIdx !== fromIdx) {
+                withoutTreasureOpts.push({
+                  id: `${fromIdx}:${h.uid}:${toIdx}`,
+                  label: `${h.name} → ${dest.name}`,
+                  sublabel: `Desde ${l.name}`,
+                });
+              }
+            });
+          }
+        });
+      });
+      if (withoutTreasureOpts.length > 0) {
+        return {
+          ...base,
+          pending: nvMakeChoice({
+            villainId: 'davy_jones',
+            actorPlayerIndex: actorIndex,
+            title: '¿Hacia Dónde Apunta? (2/2)',
+            subtitle: 'Puedes mover un Héroe SIN ficha de Tesoro a cualquier locación.',
+            options: withoutTreasureOpts,
+            allowSkip: true,
+            handlerKey: 'dj_where_point_step2',
+            context: { targetIndex, actorIndex },
+          }),
+        };
+      }
+    }
+    return base;
+  }
 
   switch (handlerKey) {
     case 'dj_reveal_treasure_pick':
@@ -693,7 +825,7 @@ export function resolveDjChoice(
         nvReplacePlayer({ ...base, rngSeed: seed }, playerIndex, nextP),
         playerIndex,
         kraken
-          ? `¡Despertad al Kraken! descartó a ${sacrificed.name} y jugó gratis a El Kraken en ${nextP.locations[nextP.currentLocation].name}.`
+          ? `¡Despertad al Kraken! descartó a ${sacrificed.name} y jugó gratis al Kraken en ${nextP.locations[nextP.currentLocation].name}.`
           : `¡Despertad al Kraken! descartó a ${sacrificed.name} (El Kraken ya estaba en juego).`,
         'action'
       );
@@ -728,6 +860,120 @@ export function resolveDjChoice(
         '¡Maldito Seas, Jack Sparrow! barajó una ficha de Tesoro y colocó una nueva boca abajo.',
         'fate'
       );
+    }
+    case 'dj_where_point_step1': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [fromStr, heroUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === heroUid);
+      let nextState: GameState = base;
+      if (hero) {
+        let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+          ...l,
+          heroes: l.heroes.filter((h) => h.uid !== heroUid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          heroes: [...l.heroes, hero],
+        }));
+        nextState = nvLog(
+          nvReplacePlayer(base, targetIndex, nextP),
+          actorIndex,
+          `¿Hacia Dónde Apunta? movió a ${hero.name} (con Tesoro) a ${nextP.locations[toIdx].name}.`,
+          'fate'
+        );
+      }
+      const updatedTarget = nextState.players[targetIndex];
+      const withoutTreasureOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+      updatedTarget.locations.forEach((l, fIdx) => {
+        l.heroes.forEach((h) => {
+          if (!getDjHeroTreasure(updatedTarget, h.uid)) {
+            updatedTarget.locations.forEach((dest, tIdx) => {
+              if (tIdx !== fIdx) {
+                withoutTreasureOpts.push({
+                  id: `${fIdx}:${h.uid}:${tIdx}`,
+                  label: `${h.name} → ${dest.name}`,
+                  sublabel: `Desde ${l.name}`,
+                });
+              }
+            });
+          }
+        });
+      });
+      if (withoutTreasureOpts.length > 0) {
+        return {
+          ...nextState,
+          pending: nvMakeChoice({
+            villainId: 'davy_jones',
+            actorPlayerIndex: actorIndex,
+            title: '¿Hacia Dónde Apunta? (2/2)',
+            subtitle: 'Puedes mover además un Héroe SIN ficha de Tesoro a cualquier locación.',
+            options: withoutTreasureOpts,
+            allowSkip: true,
+            handlerKey: 'dj_where_point_step2',
+            context: { targetIndex, actorIndex },
+          }),
+        };
+      }
+      return nextState;
+    }
+    case 'dj_where_point_step2': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [fromStr, heroUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === heroUid);
+      if (!hero) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        heroes: l.heroes.filter((h) => h.uid !== heroUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, hero],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `¿Hacia Dónde Apunta? movió a ${hero.name} (sin Tesoro) a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'dj_maccus_keep_swap': {
+      const maccusUid = context.maccusUid as string;
+      const maccusLocIdx = Number(context.maccusLocIdx ?? 0);
+      const [otherLocStr, otherUid] = optionId.split(':');
+      const otherLocIdx = Number(otherLocStr);
+      const maccus = player.villainDiscard.find((c) => c.uid === maccusUid);
+      const otherAlly = player.locations[otherLocIdx]?.allies.find((a) => a.uid === otherUid);
+      if (!maccus || !otherAlly) return base;
+      let nextP = nvUpdateLocation(player, otherLocIdx, (l) => ({
+        ...l,
+        allies: l.allies.filter((a) => a.uid !== otherUid),
+      }));
+      nextP = nvUpdateLocation(nextP, maccusLocIdx, (l) => ({
+        ...l,
+        allies: [...l.allies, maccus],
+      }));
+      nextP = {
+        ...nextP,
+        villainDiscard: [...nextP.villainDiscard.filter((c) => c.uid !== maccusUid), otherAlly],
+      };
+      let nextState = nvLog(
+        nvReplacePlayer(base, playerIndex, nextP),
+        playerIndex,
+        `Primer Oficial Maccus permanece en ${nextP.locations[maccusLocIdx].name}; se descarta a ${otherAlly.name} en su lugar.`,
+        'action'
+      );
+      if (otherAlly.defId === 'dj_hadras') {
+        nextState = onDjHadrasDiscarded(nextState, playerIndex);
+      }
+      return nextState;
     }
     default:
       return base;

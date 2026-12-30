@@ -58,7 +58,7 @@ export function GameHud({
   const isViewingOwn = viewingPlayerIndex === handOwnerIndex;
 
   return (
-    <div className="tabletop-hud relative z-20 w-full bg-[#14101A]/95 border-b border-[#C8A253]/25 px-3 py-2 md:px-5">
+    <div className="tabletop-hud relative z-20 w-full bg-[#14101A]/95 border-b border-[#C8A253]/25 px-3 py-1.5 md:px-5">
       <div className="max-w-[1420px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 md:gap-3">
         {/* Row 1 (Mobile) / Left (Desktop): Active Villain, Power & Utilities */}
         <div className="flex items-center justify-between gap-2 md:gap-4 min-w-0">
@@ -816,13 +816,15 @@ export function GameHud({
                     aria-label="IA"
                   />
                 )}
-                <span
-                  className={`text-[11px] tabular-nums ${
-                    isSelected ? 'text-[#15111B]/85' : 'text-[#9F93AB]'
-                  }`}
-                >
-                  {prog.current}/{prog.target}
-                </span>
+                {p.playerIndex !== handOwnerIndex && (
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      isSelected ? 'text-[#15111B]/85' : 'text-[#9F93AB]'
+                    }`}
+                  >
+                    {prog.current}/{prog.target}
+                  </span>
+                )}
               </button>
             );
           })}

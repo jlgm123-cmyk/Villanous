@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   ActionSlot,
   CardInstance,
@@ -410,7 +411,7 @@ export function handleSsPlayCard(
       return nvLog(
         nvReplacePlayer(cur, playerIndex, nextP),
         playerIndex,
-        `No Puedes Salvar a tus Amigos retiró ${removed} Objeto(s) en juego.`,
+        `No Puedes Salvar a tus Amigos retiró ${pluralize(removed, 'Objeto', 'Objetos')} en juego.`,
         'action'
       );
     }
@@ -509,7 +510,7 @@ export function handleSsActivateCard(
     cur = nvLog(
       nvReplacePlayer(cur, playerIndex, { ...cur.players[playerIndex], locations: newLocs }),
       playerIndex,
-      `Sarah Sanderson atrajo ${movedHeroes.length} Héroe(s) a ${newLocs[locIdx].name}.`,
+      `Sarah Sanderson atrajo ${pluralize(movedHeroes.length, 'Héroe', 'Héroes')} a ${newLocs[locIdx].name}.`,
       'action'
     );
     return evaluateSsRecipeProgress(cur, playerIndex);
@@ -667,9 +668,81 @@ export function handleSsFateCard(
       return nvLog(
         nvReplacePlayer(state, targetIndex, nextP),
         actorIndex,
-        `Lluvia Ardiente de la Muerte descartó ${lost.length} carta(s) de la mano de las Hermanas Sanderson.`,
+        `Lluvia Ardiente de la Muerte descartó ${pluralize(lost.length, 'carta', 'cartas')} de la mano de las Hermanas Sanderson.`,
         'fate'
       );
+    }
+    case 'ss_allison_watts':
+    case 'ss_f_allison_watts': {
+      const saltInDeck = target.fateDeck.find((c) => c.defId === 'ss_f_salt');
+      const saltInDisc = target.fateDiscard.find((c) => c.defId === 'ss_f_salt');
+      const salt = saltInDeck ?? saltInDisc;
+      if (!salt) {
+        return nvLog(
+          state,
+          actorIndex,
+          'Allison Watts: no se encontró Sal en el mazo ni en el descarte de Destino.',
+          'fate'
+        );
+      }
+      let nextDeck = target.fateDeck;
+      let nextDisc = target.fateDiscard;
+      let seed = state.rngSeed;
+      if (saltInDeck) {
+        const sh = nvShuffle(
+          target.fateDeck.filter((c) => c.uid !== salt.uid),
+          seed
+        );
+        nextDeck = sh.shuffled;
+        seed = sh.nextSeed;
+      } else {
+        nextDisc = target.fateDiscard.filter((c) => c.uid !== salt.uid);
+      }
+      const heroesInPlay: Array<{ locIdx: number; hero: FateCardInstance }> = [];
+      target.locations.forEach((l, li) =>
+        l.heroes.forEach((h) => heroesInPlay.push({ locIdx: li, hero: h }))
+      );
+      if (heroesInPlay.length === 0) return state;
+      const prepState = nvReplacePlayer({ ...state, rngSeed: seed }, targetIndex, {
+        ...target,
+        fateDeck: nextDeck,
+        fateDiscard: nextDisc,
+      });
+      if (heroesInPlay.length === 1) {
+        const only = heroesInPlay[0];
+        const attachedP = nvUpdateLocation(prepState.players[targetIndex], only.locIdx, (l) => ({
+          ...l,
+          heroes: l.heroes.map((h) =>
+            h.uid === only.hero.uid
+              ? { ...h, attachedItems: [...(h.attachedItems ?? []), salt] }
+              : h
+          ),
+        }));
+        return nvLog(
+          nvReplacePlayer(prepState, targetIndex, attachedP),
+          actorIndex,
+          `Allison Watts encontró Sal y la adjuntó a ${only.hero.name}.`,
+          'fate'
+        );
+      }
+      return {
+        ...prepState,
+        pending: nvMakeChoice({
+          villainId: 'sanderson_sisters',
+          actorPlayerIndex: actorIndex,
+          title: 'Allison Watts — Adjuntar Sal',
+          subtitle: 'Elige a qué Héroe adjuntar la carta Sal encontrada.',
+          cardName: salt.name,
+          cardDefId: salt.defId,
+          options: heroesInPlay.map(({ locIdx: li, hero }) => ({
+            id: `${li}:${hero.uid}`,
+            label: hero.name,
+            sublabel: `En ${target.locations[li].name}`,
+          })),
+          handlerKey: 'ss_allison_salt_pick',
+          context: { targetIndex, actorIndex, saltCard: salt },
+        }),
+      };
     }
     default:
       return null;
@@ -812,6 +885,28 @@ export function resolveSsChoice(
         playerIndex,
         `¡Amo! movió a ${h.name} al Pueblo de Salem.`,
         'action'
+      );
+    }
+    case 'ss_allison_salt_pick': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const salt = context.saltCard as FateCardInstance;
+      const [liStr, heroUid] = optionId.split(':');
+      const li = Number(liStr);
+      const tPlayer = base.players[targetIndex];
+      const hero = tPlayer.locations[li]?.heroes.find((h) => h.uid === heroUid);
+      if (!hero || !salt) return base;
+      const nextP = nvUpdateLocation(tPlayer, li, (l) => ({
+        ...l,
+        heroes: l.heroes.map((h) =>
+          h.uid === heroUid ? { ...h, attachedItems: [...(h.attachedItems ?? []), salt] } : h
+        ),
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Allison Watts adjuntó Sal a ${hero.name}.`,
+        'fate'
       );
     }
     default:

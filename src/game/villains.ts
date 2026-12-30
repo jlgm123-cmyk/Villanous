@@ -2923,7 +2923,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         cost: 2,
         description:
-          'Al jugarlo, vincúlalo a un Héroe que no esté en El Palacio. Ese Héroe es derrotado cuando se mueve a El Palacio.',
+          'Al jugarlo, vincúlalo a un Héroe que no esté en El Palacio. Ese Héroe es derrotado cuando se mueve al Palacio.',
         copies: 1,
         effectKey: 'binding_contract_3',
       },
@@ -2960,7 +2960,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Cambiar de Forma',
         type: 'effect',
         cost: 1,
-        description: 'Mueve la ficha de Candado a la Guarida de Úrsula o a El Palacio.',
+        description: 'Mueve la ficha de Candado a la Guarida de Úrsula o al Palacio.',
         copies: 3,
         effectKey: 'change_form',
       },
@@ -3098,7 +3098,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 2,
         description:
-          'Al jugarse Grimsby, puedes mover la ficha de Candado a la Guarida de Úrsula o a El Palacio.',
+          'Al jugarse Grimsby, puedes mover la ficha de Candado a la Guarida de Úrsula o al Palacio.',
         copies: 1,
         effectKey: 'grimsby_move_lock',
       },
@@ -3536,7 +3536,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     strategyTips: [
       'La Reina Malvada no tiene acciones de Vencer: para derrotar Héroes debes convertir Poder en Veneno (o usar El Trono / Polvo de Momia) y jugar Dale un Mordisco en su locación.',
       'Jugar los 4 Ingredientes distintos (Polvo de Momia, Grito de Terror, Carcajada de Bruja y Oscuridad de la Noche) desbloquea automáticamente la Cabaña de los Enanos.',
-      'Si Sabio (Doc) está en tu Reino, debes derrotarlo antes que a cualquier otro Héroe. Usa a El Cazador (-1 Fuerza) para reducir el Veneno necesario.',
+      'Si Sabio (Doc) está en tu Reino, debes derrotarlo antes que a cualquier otro Héroe. Usa al Cazador (-1 Fuerza) para reducir el Veneno necesario.',
     ],
     portraitUrl: ASSETS.portraits.evil_queen,
     startingPower: 1,
@@ -3735,7 +3735,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         strength: 4,
         description:
-          'Los Héroes en la locación de El Cazador reciben -1 de Fuerza. Activar (0 Poder): Mueve a El Cazador a cualquier locación desbloqueada.',
+          'Los Héroes en la locación del Cazador reciben -1 de Fuerza. Activar (0 Poder): Mueve al Cazador a cualquier locación desbloqueada.',
         copies: 2,
         requiresLocation: true,
         activatable: true,
@@ -4005,7 +4005,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 3,
         strength: 4,
         description:
-          'Antes de que el Dr. Facilier se mueva, si El Hombre Sombra está en su locación, puedes mover a El Hombre Sombra junto con el Dr. Facilier. Fortuna: Juega a El Hombre Sombra en el Emporio Vudú.',
+          'Antes de que el Dr. Facilier se mueva, si El Hombre Sombra está en su locación, puedes mover al Hombre Sombra junto con el Dr. Facilier. Fortuna: Juega al Hombre Sombra en el Emporio Vudú.',
         copies: 1,
         requiresLocation: true,
         effectKey: 'shadow_man',
@@ -5993,7 +5993,8 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'ally',
         cost: 2,
         strength: 3,
-        description: 'Al jugar Bandido, puedes jugar un Bandido adicional en el mismo lugar por su coste de Poder.',
+        description:
+          'Al jugar Bandido, puedes jugar cualquier cantidad de Bandidos adicionales en el mismo lugar pagando su coste de Poder.',
         copies: 7,
         requiresLocation: true,
         effectKey: 'pete_bandit',
@@ -6851,7 +6852,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 6,
         description:
-          'Cuando Bestia sea jugado o movido, mueve a todos los Aliados fuera de su locación hacia cualquier otra locación. Al derrotar a Bestia, elimina todos los Obstáculos de El Castillo de la Bestia.',
+          'Cuando Bestia sea jugado o movido, mueve a todos los Aliados fuera de su locación hacia cualquier otra locación. Al derrotar a Bestia, elimina todos los Obstáculos del Castillo de la Bestia.',
         copies: 1,
         effectKey: 'gaston_beast',
       },
@@ -6973,7 +6974,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     strategyTips: [
       'Juega Soldados Antiguos para añadir el icono de Activar a una locación; con El Poder del Caldero Negro activo podrás sustituirlos por un Nacido del Caldero pagando 2 de Poder antes de moverte.',
       'Hen Wen impide jugar cartas de Efecto, pero al derrotarla reclamas automáticamente El Caldero Negro.',
-      'Vigila el lado inicial de El Caldero Negro: al inicio de tu turno descarta un Nacido del Caldero si está boca arriba.',
+      'Vigila el lado inicial del Caldero Negro: al inicio de tu turno descarta un Nacido del Caldero si está boca arriba.',
       'Los Nacidos del Caldero tienen Fuerza 6 y no se descartan al usarlos en una acción de Vencer.',
     ],
     portraitUrl: ASSETS.portraits.horned_king,
@@ -7061,7 +7062,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 2,
         strength: 1,
         description:
-          'Al usarse en una acción de Vencer, no se descarta. En su lugar, muévelo a la locación de El Rey del Mal.',
+          'Al usarse en una acción de Vencer, no se descarta. En su lugar, muévelo a la locación del Rey del Mal.',
         copies: 1,
         requiresLocation: true,
         effectKey: 'hk_creeper',
@@ -7172,7 +7173,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 1,
         description:
-          'Cuando Doli sea jugado, puedes mover cada Héroe en el Reino de El Rey del Mal a cualquier otra locación.',
+          'Cuando Doli sea jugado, puedes mover cada Héroe en el Reino del Rey del Mal a cualquier otra locación.',
         copies: 1,
         effectKey: 'hk_doli',
       },
@@ -7200,7 +7201,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 1,
         description:
-          'Cuando Gurgi sea derrotado en una acción de Vencer, barájalo de vuelta en el mazo de Destino de El Rey del Mal.',
+          'Cuando Gurgi sea derrotado en una acción de Vencer, barájalo de vuelta en el mazo de Destino del Rey del Mal.',
         copies: 1,
         effectKey: 'hk_gurgi',
       },
@@ -7220,7 +7221,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 2,
         description:
-          'Todos los demás Héroes en el Reino de El Rey del Mal ganan +1 de Fuerza.',
+          'Todos los demás Héroes en el Reino del Rey del Mal ganan +1 de Fuerza.',
         copies: 1,
         effectKey: 'hk_eilonwy',
       },
@@ -7282,7 +7283,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         defId: 'hk_f_reunited',
         name: 'Reunidos',
         type: 'effect',
-        description: 'Busca en la pila de descarte de Destino de El Rey del Mal y juega un Héroe de ella.',
+        description: 'Busca en la pila de descarte de Destino del Rey del Mal y juega un Héroe de ella.',
         copies: 1,
         effectKey: 'hk_reunited',
       },
@@ -7903,7 +7904,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         copies: 1,
         effectKey: 'lotso_spanish_playground',
-        description: 'Voltea a Buzz Lightyear a su lado de Guardián y muévelo a la parte superior de El Patio de Juegos. Si Jessie está en el Reino, gana +1 de Fuerza.',
+        description: 'Voltea a Buzz Lightyear a su lado de Guardián y muévelo a la parte superior del Patio de Juegos. Si Jessie está en el Reino, gana +1 de Fuerza.',
       },
       {
         defId: 'lotso_f_spanish_landfill',
@@ -8292,11 +8293,11 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     title: 'El Rey de los Sustos',
     objectiveShort: 'Derrota a Jack Skellington',
     objectiveDetail:
-      'Santa Clavos comienza la partida como Prisionero junto a la Guarida de Oogie Boogie. Lanza los dados al jugar Impostor de Santa Clavos (7+) para colocar 4 Impostores junto a él, atraer a Jack Skellington a la Guarida de Oogie Boogie y derrotarlo.',
+      'Santa Atroz comienza la partida como Prisionero junto a la Guarida de Oogie Boogie. Lanza los dados al jugar Impostor de Santa Atroz (7+) para colocar 4 Impostores junto a él, atraer a Jack Skellington a la Guarida de Oogie Boogie y derrotarlo.',
     strategyTips: [
       'Conserva Dados Cargados en tu mano: te permiten volver a lanzar un dado justo después de tirar para asegurar el 7+ u 8+.',
       'Reúne a Lock, Shock y Barrel para ganar fuerza extra, descuentos en Aliados, robo de cartas al moverte y +1 a tus tiradas de dados.',
-      'Usa Esta Vez Lo Atrapamos para recuperar Impostor de Santa Clavos del descarte eligiendo tú mismo el resultado de los dados.',
+      'Usa Esta Vez Lo Atrapamos para recuperar Impostor de Santa Atroz del descarte eligiendo tú mismo el resultado de los dados.',
     ],
     portraitUrl: '/assets/villains/oogie_boogie/board/portrait.webp',
     startingPower: 0,
@@ -8355,13 +8356,13 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     villainDeck: [
       {
         defId: 'oogie_impostor_sandy_claws',
-        name: 'Impostor de Santa Clavos',
+        name: 'Impostor de Santa Atroz',
         type: 'effect',
         cost: 1,
         copies: 6,
         effectKey: 'oogie_impostor',
         description:
-          'Al jugarlo, tira los dados: con 7+, colócalo junto a Santa Clavos (si Jack Skellington está en juego, reduce su Fuerza en 1 en su lugar). Con 6 o menos, descártalo.',
+          'Al jugarlo, tira los dados: con 7+, colócalo junto a Santa Atroz (si Jack Skellington está en juego, reduce su Fuerza en 1 en su lugar). Con 6 o menos, descártalo.',
       },
       {
         defId: 'oogie_bats',
@@ -8553,7 +8554,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         copies: 1,
         effectKey: 'oogie_jack_skellington',
         description:
-          'Cuando Jack Skellington se juega desde el mazo de Destino, es un Efecto que descarta un Impostor de Santa Clavos. De lo contrario, es un Héroe sin habilidad adicional.',
+          'Cuando Jack Skellington se juega desde el mazo de Destino, es un Efecto que descarta un Impostor de Santa Atroz. De lo contrario, es un Héroe sin habilidad adicional.',
       },
       {
         defId: 'oogie_f_sally',
@@ -8569,7 +8570,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         defId: 'oogie_f_set_things_right',
         name: 'Arreglar las Cosas',
         type: 'effect',
-        copies: 1,
+        copies: 2,
         effectKey: 'oogie_set_things_right',
         description:
           'Oogie Boogie debe revelar su mano. Elige una carta para retirarla del juego.',
@@ -8605,7 +8606,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
       'Las 5 fichas de Tesoro comienzan boca abajo en una reserva barajada. Coloca fichas de Tesoro boca abajo sobre los Héroes, revélalas y derrota a esos Héroes para conseguirlas de forma permanente. Ganas en cuanto consigas las 5 fichas de Tesoro.',
     strategyTips: [
       'Ahorra cartas de revelación (Bootstrap Bill, Hadras o La Mancha Negra) y procura tener poca mano antes de revelar por si aparece La Llave (que te obliga a descartar tu mano).',
-      'Usa ¡Despertad al Kraken! para invocar gratis a El Kraken y aprovechar que no se descarta al derrotar Héroes con Tesoro revelado (salvo si llevan la Caja de Música).',
+      'Usa ¡Despertad al Kraken! para invocar gratis al Kraken y aprovechar que no se descarta al derrotar Héroes con Tesoro revelado (salvo si llevan la Caja de Música).',
       'Extiende a la Tripulación del Holandés Errante por distintas locaciones para potenciar su Fuerza (+1 por cada otra locación con Aliado) y habilitar acciones extra con El Holandés Errante.',
     ],
     portraitUrl: '/assets/villains/davy_jones/board/portrait.webp',
@@ -8744,7 +8745,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         copies: 2,
         effectKey: 'dj_wake_the_kraken',
         description:
-          'Descarta un Aliado en juego. Busca a El Kraken y juégalo gratis en la locación de Davy Jones.',
+          'Descarta un Aliado en juego. Busca al Kraken y juégalo gratis en la locación de Davy Jones.',
       },
       {
         defId: 'dj_wyvern_speaks',

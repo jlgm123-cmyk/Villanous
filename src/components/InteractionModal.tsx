@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Check, Dices, Sparkles, Swords, X } from 'lucide-react';
 import { isAiPendingActor } from '../game/ai';
 import {
+  isNewVillainConditionKind,
+  NEW_VILLAIN_CONDITION_PROMPT_DESC,
+} from '../game/newVillains';
+import {
   canEnlargeOrNormalizeHero,
   canMoveAllyCard,
   canPlayCard,
@@ -963,12 +967,12 @@ export function InteractionModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/75"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-black/75"
     >
       <div
         className={`w-full ${
           wideFateModal ? 'max-w-4xl' : 'max-w-3xl'
-        } max-h-[90vh] overflow-y-auto villain-scroll rounded-xl bg-[#1A1423] border border-[#C8A253]/45 shadow-2xl shadow-black/80 p-5 md:p-6 space-y-4`}
+        } max-h-[90vh] overflow-y-auto villain-scroll rounded-xl bg-[#1A1423] border border-[#C8A253]/45 shadow-2xl shadow-black/80 p-3.5 sm:p-4 md:p-5 space-y-3`}
       >
         {/* 0. FATE — SELECT TARGET OPPONENT (3–4 PLAYER MATCHES) */}
         {pending.type === 'fate_select_target' && (
@@ -1629,7 +1633,7 @@ export function InteractionModal({
                         {idx === sheriffLocIdx
                           ? 'El Sheriff ya está aquí'
                           : loc.heroes.length > 0
-                            ? `${loc.heroes.length} Héroe(s) aquí → ¡Ganas +1 Poder!`
+                            ? `${pluralize(loc.heroes.length, 'Héroe', 'Héroes')} aquí → ¡Ganas +1 Poder!`
                             : 'Sin Héroes aquí'}
                       </div>
                     </button>
@@ -2004,8 +2008,9 @@ export function InteractionModal({
           const condOwner = game.players[pending.playerIndex];
           const condCard = condOwner.hand.find((c) => c.uid === pending.cardUid);
           if (!condCard) return null;
-          const promptDesc =
-            pending.conditionKind === 'greed'
+          const promptDesc = isNewVillainConditionKind(pending.conditionKind)
+            ? NEW_VILLAIN_CONDITION_PROMPT_DESC[pending.conditionKind]
+            : pending.conditionKind === 'greed'
               ? 'Tu oponente tiene 6 o más de Poder. Puedes jugar Codicia ahora para ganar 3 de Poder.'
               : pending.conditionKind === 'cowardice'
                 ? 'Tu oponente tiene al menos 3 Aliados en juego. Puedes jugar Cobardía para jugar un Aliado gratis.'
@@ -4328,7 +4333,7 @@ export function InteractionModal({
                         </div>
                         <div className="text-[11px] text-[#C7BCCA] mt-0.5">
                           {loc.items.length > 0
-                            ? `${loc.items.length} Objeto(s) aquí`
+                            ? `${pluralize(loc.items.length, 'Objeto', 'Objetos')} aquí`
                             : 'Sin Objetos aquí'}
                         </div>
                       </button>
@@ -5150,7 +5155,7 @@ export function InteractionModal({
                 );
               })() : chosenFate && (isMimBirdArthur || isMimMerlinReturn) ? (() => {
                 const desc = isMimBirdArthur
-                  ? `Madam Mim descarta toda su mano (${targetPlayer.hand.length} carta(s)) y roba solo 2 cartas.`
+                  ? `Madam Mim descarta toda su mano (${pluralize(targetPlayer.hand.length, 'carta', 'cartas')}) y roba solo 2 cartas.`
                   : (targetPlayer.merlinDiscard?.length ?? 0) > 0
                     ? `Devuelve aleatoriamente 1 Transformación de Merlín derrotada (${targetPlayer.merlinDiscard?.length ?? 0} disponible(s)) y barájala en el mazo de Merlín.`
                     : 'No hay Transformaciones de Merlín derrotadas todavía — se descartará sin efecto.';
@@ -6838,7 +6843,7 @@ export function InteractionModal({
                     );
                   })()}
 
-                  {/* Ursula Fate optional checkboxes & 2-step pickers */}
+                  {/* Úrsula Fate optional checkboxes & 2-step pickers */}
                   {isFlounder && targetPlayer.villainDiscard.length > 0 && (
                     <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[#241A2E] border border-[#C8A253]/40 text-xs text-[#F3E6C8] cursor-pointer">
                       <input
@@ -6857,7 +6862,7 @@ export function InteractionModal({
                   {isGrimsby && (
                     <div className="p-2.5 rounded-lg bg-[#241A2E] border border-[#C8A253]/40 space-y-2">
                       <div className="text-xs font-semibold text-[#E8B8FF]">
-                        Opcional — Grimsby: mover el Candado a El Palacio o la Guarida de Úrsula:
+                        Opcional — Grimsby: mover el Candado al Palacio o la Guarida de Úrsula:
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {[
@@ -10094,7 +10099,7 @@ export function InteractionModal({
                     Cambiar de Forma
                   </div>
                   <h2 className="font-display text-lg font-bold text-[#FAF2E1] mt-0.5">
-                    Mueve el Candado a El Palacio o la Guarida de Úrsula
+                    Mueve el Candado al Palacio o la Guarida de Úrsula
                   </h2>
                   <p className="text-xs text-[#BEB3C7] mt-0.5">
                     Actualmente el Candado bloquea{' '}
@@ -12832,7 +12837,7 @@ export function InteractionModal({
                   : 'No se encontró ningún Objeto'}
               </h2>
               <p className="text-xs text-[#BEB3C7] mt-0.5">
-                {pending.revealed.length} carta(s) revelada(s). Las demás fueron descartadas.
+                {pluralize(pending.revealed.length, 'carta', 'cartas')} revelada(s). Las demás fueron descartadas.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-3">
@@ -13686,7 +13691,7 @@ export function InteractionModal({
                 Resultado en {activePlayer.locations[pending.deckIndex]?.name}
               </h2>
               <p className="text-xs text-[#BEB3C7] mt-0.5">
-                {pending.playedHeroes.length} Héroe(s) entraron en juego · {pending.returnedCount} cartas barajadas
+                {pluralize(pending.playedHeroes.length, 'Héroe', 'Héroes')} entraron en juego · {pending.returnedCount} cartas barajadas
                 {pending.wrongLeversTriggered > 0
                   ? ` · ¡${pending.wrongLeversTriggered} Palanca(s) Equivocada(s) activada(s)!`
                   : ''}
@@ -14210,7 +14215,7 @@ export function InteractionModal({
                       ? 'Bloqueado por Pongo en esta locación.'
                       : (loc?.puppyTokens ?? []).length === 0
                         ? 'No hay fichas de Cachorro aquí.'
-                        : `Hay ${loc.puppyTokens?.length ?? 0} ficha(s) disponible(s) en ${loc.name}.`}
+                        : `Hay ${pluralize(loc.puppyTokens?.length ?? 0, 'ficha', 'fichas')} disponible(s) en ${loc.name}.`}
                   </div>
                 </button>
                 <button
@@ -14223,7 +14228,7 @@ export function InteractionModal({
                     Añadir 1 ficha del Suministro
                   </div>
                   <div className="text-xs text-[#D5C9DD] mt-1">
-                    {(activePlayer.puppySupply ?? []).length} ficha(s) restantes en el Suministro.
+                    {pluralize((activePlayer.puppySupply ?? []).length, 'ficha', 'fichas')} restantes en el Suministro.
                   </div>
                 </button>
               </div>
@@ -15620,7 +15625,7 @@ export function InteractionModal({
                   Efecto: Batalla de Ingenio
                 </div>
                 <h2 className="font-display text-lg font-bold text-[#FAF2E1]">
-                  Descarta {need} carta(s) de tu mano ({selCount}/{need})
+                  Descarta {pluralize(need, 'carta', 'cartas')} de tu mano ({selCount}/{need})
                 </h2>
                 <p className="text-xs text-[#BEB3C7] mt-0.5">
                   Robaste 4 cartas. Selecciona exactamente {need} para descartarlas y quedarte con tu mejor mano.
@@ -16429,7 +16434,7 @@ export function InteractionModal({
                   Las Brujas de Morva
                 </div>
                 <h2 className="font-display text-xl font-bold text-[#FAF2E1]">
-                  Elige {needed} carta(s) para descartar ({hkWitchesDiscardUids.length}/{needed})
+                  Elige {pluralize(needed, 'carta', 'cartas')} para descartar ({hkWitchesDiscardUids.length}/{needed})
                 </h2>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -16935,7 +16940,7 @@ export function InteractionModal({
                 }}
                 className="w-full py-2.5 rounded-lg bg-[#D4A64A] hover:bg-[#E6B859] text-[#140F1A] font-display text-sm font-bold cursor-pointer"
               >
-                Descartar {validSelected.length} carta(s) y robar hasta 4
+                Descartar {pluralize(validSelected.length, 'carta', 'cartas')} y robar hasta 4
               </button>
             </>
           );
@@ -17779,7 +17784,7 @@ export function InteractionModal({
           const loadedDiceCards = owner.hand.filter((c) => c.effectKey === 'oogie_loaded_dice');
           const sourceLabel =
             pending.source === 'impostor'
-              ? 'Impostor de Santa Clavos'
+              ? 'Impostor de Santa Atroz'
               : pending.source === 'making_christmastime'
                 ? 'Haciendo la Navidad'
                 : pending.source === 'what_have_we_here'
@@ -17788,7 +17793,7 @@ export function InteractionModal({
           const sourceDesc =
             pending.source === 'impostor'
               ? success
-                ? '¡Éxito! Si Jack no está en juego, se coloca junto a Santa Clavos (al llegar a 4 aparece Jack). Si Jack ya está, pierde -1 de Fuerza.'
+                ? '¡Éxito! Si Jack no está en juego, se coloca junto a Santa Atroz (al llegar a 4 aparece Jack). Si Jack ya está, pierde -1 de Fuerza.'
                 : 'Sin efecto: el Impostor se descarta.'
               : pending.source === 'making_christmastime'
                 ? success
@@ -18265,7 +18270,7 @@ export function InteractionModal({
                 <p className="text-xs text-[#BEB3C7] mt-0.5">
                   Se reveló a {pending.hero.name}
                   {pending.discardedFates.length > 0
-                    ? ` (se descartaron ${pending.discardedFates.length} carta(s) de Destino)`
+                    ? ` (se descartaron ${pluralize(pending.discardedFates.length, 'carta', 'cartas')} de Destino)`
                     : ''}
                   . Elige en qué locación colocarlo.
                 </p>

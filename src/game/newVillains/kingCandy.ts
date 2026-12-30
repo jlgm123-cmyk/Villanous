@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   CardInstance,
   FateCardInstance,
@@ -91,7 +92,7 @@ export function advanceKcTrack(
   let nextState = nvLog(
     nvReplacePlayer(state, playerIndex, nextP),
     playerIndex,
-    `Rey Caramelo avanza ${steps} casilla(s) hasta #${newPos} (${KC_TRACK[newPos].label}).`,
+    `Rey Caramelo avanza ${pluralize(steps, 'casilla', 'casillas')} hasta #${newPos} (${KC_TRACK[newPos].label}).`,
     'move'
   );
   if (crossedStartFinish && getKcGlitchCount(nextP) > 0) {
@@ -122,7 +123,7 @@ export function moveKcTrackBackward(
       currentLocation: newCol,
     }),
     playerIndex,
-    `Rey Caramelo retrocede ${steps} casilla(s) hasta #${newPos}.`,
+    `Rey Caramelo retrocede ${pluralize(steps, 'casilla', 'casillas')} hasta #${newPos}.`,
     'fate'
   );
 }
@@ -142,7 +143,7 @@ export function advanceKcRacer(
   const crossed = rawNew >= KC_TRACK_LEN;
   const newPos = rawNew % KC_TRACK_LEN;
   let nextP: PlayerState = { ...player, kcRacerPos: newPos };
-  let msg = `La ficha Corredor avanza ${steps} casilla(s) hasta #${newPos}.`;
+  let msg = `La ficha Corredor avanza ${pluralize(steps, 'casilla', 'casillas')} hasta #${newPos}.`;
 
   if (crossed) {
     const van = findKcVanellope(nextP);
@@ -172,7 +173,7 @@ export function moveKcRacerBackward(
   return nvLog(
     nvReplacePlayer(state, playerIndex, { ...player, kcRacerPos: newPos }),
     playerIndex,
-    `La ficha Corredor retrocede ${steps} casilla(s) hasta #${newPos}.`,
+    `La ficha Corredor retrocede ${pluralize(steps, 'casilla', 'casillas')} hasta #${newPos}.`,
     'action'
   );
 }
@@ -464,7 +465,7 @@ export function handleKcPlayCard(
           cardDefId: card.defId,
           options: Array.from({ length: maxPay }, (_, i) => ({
             id: String(i + 1),
-            label: `Pagar ${i + 1} Poder → Avanzar ${i + 1} casilla(s)`,
+            label: `Pagar ${i + 1} Poder → Avanzar ${pluralize(i + 1, 'casilla', 'casillas')}`,
           })),
           allowSkip: true,
           handlerKey: 'kc_pay_to_race_exec',
@@ -522,7 +523,7 @@ export function handleKcFateCard(
       return nvLog(
         nvReplacePlayer(state, targetIndex, nextP),
         actorIndex,
-        `Me Has Glaseado descartó ${disc.length} carta(s) de la mano del Rey Caramelo.`,
+        `Me Has Glaseado descartó ${pluralize(disc.length, 'carta', 'cartas')} de la mano del Rey Caramelo.`,
         'fate'
       );
     }
@@ -550,6 +551,113 @@ export function handleKcFateCard(
         nextState = advanceKcRacer(nextState, targetIndex, 3);
       }
       return nextState;
+    }
+    case 'kc_f_unfinished_level': {
+      let deck = [...target.villainDeck];
+      let discard = [...target.villainDiscard];
+      let seed = state.rngSeed;
+      if (deck.length < 4 && discard.length > 0) {
+        const sh = nvShuffle(discard, seed);
+        deck = [...deck, ...sh.shuffled];
+        discard = [];
+        seed = sh.nextSeed;
+      }
+      const topCards = deck.slice(0, Math.min(4, deck.length));
+      const restDeck = deck.slice(topCards.length);
+      if (topCards.length === 0) {
+        return nvLog(state, actorIndex, 'Nivel Inacabado: el mazo del Rey Caramelo está vacío.', 'fate');
+      }
+      const preparedState = nvReplacePlayer(
+        { ...state, rngSeed: seed },
+        targetIndex,
+        { ...target, villainDeck: restDeck, villainDiscard: discard }
+      );
+      if (topCards.length <= 2) {
+        const nextP = { ...preparedState.players[targetIndex], villainDeck: [...topCards, ...restDeck] };
+        return nvLog(
+          nvReplacePlayer(preparedState, targetIndex, nextP),
+          actorIndex,
+          `Nivel Inacabado devolvió ${pluralize(topCards.length, 'carta', 'cartas')} arriba del mazo del Rey Caramelo.`,
+          'fate'
+        );
+      }
+      return {
+        ...preparedState,
+        pending: nvMakeChoice({
+          villainId: 'king_candy',
+          actorPlayerIndex: actorIndex,
+          title: 'Nivel Inacabado — 1ª carta arriba del mazo',
+          subtitle: 'Mira las 4 cartas superiores: elige la 1ª carta que irá ARRIBA del mazo (se colocarán 2 arriba y 2 abajo).',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: topCards.map((c) => ({
+            id: c.uid,
+            label: `${c.name} (Coste ${c.cost})`,
+            sublabel: c.description,
+          })),
+          handlerKey: 'kc_unfinished_level_pick',
+          context: { targetIndex, actorIndex, pool: topCards, topChosen: [] },
+        }),
+      };
+    }
+    case 'kc_f_the_beacon': {
+      const locOpts = target.locations.map((l, li) => {
+        const adjCount = [li - 1, li + 1]
+          .filter((adj) => adj >= 0 && adj < target.locations.length)
+          .reduce(
+            (s, adj) => s + target.locations[adj].allies.filter((a) => a.defId === 'kc_candy_cy_bug').length,
+            0
+          );
+        const hereCount = l.allies.filter((a) => a.defId === 'kc_candy_cy_bug').length;
+        return {
+          id: String(li),
+          label: l.name,
+          sublabel: `Aquí: ${pluralize(hereCount, 'Ciberbicho', 'Ciberbichos')} · Adyacentes: ${adjCount}`,
+        };
+      });
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'king_candy',
+          actorPlayerIndex: actorIndex,
+          title: 'El Faro',
+          subtitle: 'Elige una locación: los Ciberbichos de Caramelo adyacentes se moverán allí y podrás retirar 1.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: locOpts,
+          handlerKey: 'kc_the_beacon_loc',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
+    case 'kc_f_vanellopes_medal': {
+      const heroesInDiscard = target.fateDiscard.filter((c) => c.type === 'hero');
+      if (heroesInDiscard.length === 0) {
+        return nvLog(
+          state,
+          actorIndex,
+          'Medalla de Vanellope: no hay Héroes en el descarte de Destino del Rey Caramelo.',
+          'fate'
+        );
+      }
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'king_candy',
+          actorPlayerIndex: actorIndex,
+          title: 'Medalla de Vanellope — Elegir Héroe',
+          subtitle: 'Elige un Héroe del descarte de Destino para jugarlo con +1 de Fuerza.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: heroesInDiscard.map((h) => ({
+            id: h.uid,
+            label: `${h.name} (Fuerza ${(h.strength ?? 1) + 1})`,
+            sublabel: h.description,
+          })),
+          handlerKey: 'kc_vanellopes_medal_hero',
+          context: { targetIndex, actorIndex },
+        }),
+      };
     }
     default:
       return null;
@@ -589,6 +697,154 @@ export function resolveKcChoice(
         power: player.power - amt,
       });
       return advanceKcTrack(nextState, playerIndex, amt);
+    }
+    case 'kc_unfinished_level_pick': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const pool = (context.pool as CardInstance[]) ?? [];
+      const topChosen = (context.topChosen as CardInstance[]) ?? [];
+      const picked = pool.find((c) => c.uid === optionId);
+      if (!picked) return base;
+      const remaining = pool.filter((c) => c.uid !== optionId);
+      const nextTop = [...topChosen, picked];
+      if (nextTop.length < 2 && remaining.length > 0) {
+        return {
+          ...base,
+          pending: nvMakeChoice({
+            villainId: 'king_candy',
+            actorPlayerIndex: actorIndex,
+            title: 'Nivel Inacabado — 2ª carta arriba del mazo',
+            subtitle: 'Elige la 2ª carta que irá ARRIBA del mazo (las restantes irán abajo).',
+            options: remaining.map((c) => ({
+              id: c.uid,
+              label: `${c.name} (Coste ${c.cost})`,
+              sublabel: c.description,
+            })),
+            handlerKey: 'kc_unfinished_level_pick',
+            context: { targetIndex, actorIndex, pool: remaining, topChosen: nextTop },
+          }),
+        };
+      }
+      const tPlayer = base.players[targetIndex];
+      const finalDeck = [...nextTop, ...tPlayer.villainDeck, ...remaining];
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, { ...tPlayer, villainDeck: finalDeck }),
+        actorIndex,
+        `Nivel Inacabado colocó 2 cartas arriba y ${remaining.length} abajo del mazo del Rey Caramelo.`,
+        'fate'
+      );
+    }
+    case 'kc_the_beacon_loc': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const destIdx = Number(optionId);
+      const tPlayer = base.players[targetIndex];
+      const movedBugs: CardInstance[] = [];
+      const nextLocs = tPlayer.locations.map((l, li) => {
+        if (Math.abs(li - destIdx) === 1) {
+          const bugs = l.allies.filter((a) => a.defId === 'kc_candy_cy_bug');
+          movedBugs.push(...bugs);
+          return { ...l, allies: l.allies.filter((a) => a.defId !== 'kc_candy_cy_bug') };
+        }
+        return l;
+      });
+      nextLocs[destIdx] = {
+        ...nextLocs[destIdx],
+        allies: [...nextLocs[destIdx].allies, ...movedBugs],
+      };
+      const updatedP = { ...tPlayer, locations: nextLocs };
+      const afterMove = nvLog(
+        nvReplacePlayer(base, targetIndex, updatedP),
+        actorIndex,
+        `El Faro atrajo ${pluralize(movedBugs.length, 'Ciberbicho', 'Ciberbichos')} de Caramelo a ${nextLocs[destIdx].name}.`,
+        'fate'
+      );
+      const bugsAtDest = nextLocs[destIdx].allies.filter((a) => a.defId === 'kc_candy_cy_bug');
+      if (bugsAtDest.length === 0) return afterMove;
+      return {
+        ...afterMove,
+        pending: nvMakeChoice({
+          villainId: 'king_candy',
+          actorPlayerIndex: actorIndex,
+          title: 'El Faro — Retirar Ciberbicho',
+          subtitle: `Puedes retirar 1 Ciberbicho de Caramelo de ${nextLocs[destIdx].name}.`,
+          options: bugsAtDest.map((b) => ({
+            id: b.uid,
+            label: `Retirar ${b.name} (Fuerza ${(b.strength ?? 1) + (b.strengthMod ?? 0)})`,
+          })),
+          allowSkip: true,
+          skipLabel: 'No retirar ninguno',
+          handlerKey: 'kc_the_beacon_remove',
+          context: { targetIndex, actorIndex, destIdx },
+        }),
+      };
+    }
+    case 'kc_the_beacon_remove': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const destIdx = Number(context.destIdx ?? 0);
+      const tPlayer = base.players[targetIndex];
+      const bug = tPlayer.locations[destIdx]?.allies.find((a) => a.uid === optionId);
+      if (!bug) return base;
+      const nextP: PlayerState = {
+        ...nvUpdateLocation(tPlayer, destIdx, (l) => ({
+          ...l,
+          allies: l.allies.filter((a) => a.uid !== optionId),
+        })),
+        villainDiscard: [...tPlayer.villainDiscard, bug],
+      };
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `El Faro retiró un ${bug.name} de ${nextP.locations[destIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'kc_vanellopes_medal_hero': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const hero = tPlayer.fateDiscard.find((c) => c.uid === optionId);
+      if (!hero) return base;
+      return {
+        ...base,
+        pending: nvMakeChoice({
+          villainId: 'king_candy',
+          actorPlayerIndex: actorIndex,
+          title: `Medalla de Vanellope — Jugar a ${hero.name}`,
+          subtitle: 'Elige en qué locación jugar a este Héroe con +1 de Fuerza.',
+          options: tPlayer.locations.map((l, li) => ({
+            id: String(li),
+            label: l.name,
+            sublabel: `${pluralize(l.heroes.length, 'Héroe', 'Héroes')} aquí`,
+          })),
+          handlerKey: 'kc_vanellopes_medal_loc',
+          context: { targetIndex, actorIndex, heroUid: hero.uid },
+        }),
+      };
+    }
+    case 'kc_vanellopes_medal_loc': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const heroUid = context.heroUid as string;
+      const destIdx = Number(optionId);
+      const tPlayer = base.players[targetIndex];
+      const hero = tPlayer.fateDiscard.find((c) => c.uid === heroUid);
+      if (!hero) return base;
+      const buffed: FateCardInstance = { ...hero, strengthMod: (hero.strengthMod ?? 0) + 1 };
+      const nextP: PlayerState = {
+        ...nvUpdateLocation(tPlayer, destIdx, (l) => ({
+          ...l,
+          heroes: [...l.heroes, buffed],
+        })),
+        fateDiscard: tPlayer.fateDiscard.filter((c) => c.uid !== heroUid),
+      };
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Medalla de Vanellope jugó a ${hero.name} en ${nextP.locations[destIdx].name} con +1 de Fuerza.`,
+        'fate'
+      );
     }
     default:
       return base;

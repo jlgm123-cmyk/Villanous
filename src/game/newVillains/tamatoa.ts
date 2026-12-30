@@ -1,3 +1,4 @@
+import { pluralize } from '../spanish';
 import type {
   CardInstance,
   FateCardInstance,
@@ -156,7 +157,7 @@ export function resolveMauiCardEffect(
       return nvLog(
         nvReplacePlayer(cur, playerIndex, nextP),
         playerIndex,
-        `Maui Pez: Tamatoa gana ${conds.length} Poder y descarta ${conds.length} Condición(es).`,
+        `Maui Pez: Tamatoa gana ${conds.length} Poder y descarta ${pluralize(conds.length, 'Condición', 'Condiciones')}.`,
         'fate'
       );
     }
@@ -305,7 +306,8 @@ export function onTamatoaHeroDefeated(
   state: GameState,
   playerIndex: number,
   locIdx: number,
-  hero: FateCardInstance
+  hero: FateCardInstance,
+  discardedAllies: CardInstance[] = []
 ): GameState {
   let cur = state;
   let player = cur.players[playerIndex];
@@ -360,7 +362,80 @@ export function onTamatoaHeroDefeated(
     );
   }
 
-  return checkTamatoaInstantWin(cur, playerIndex);
+  const checked = checkTamatoaInstantWin(cur, playerIndex);
+  if (checked.status === 'gameover') return checked;
+
+  // Tree Monster: when used to defeat a Hero, allow moving any card in play to a new location
+  if (discardedAllies.some((a) => a.defId === 'tm_tree_monster')) {
+    const pNow = checked.players[playerIndex];
+    const moveOpts: Array<{ id: string; label: string; sublabel: string }> = [];
+    pNow.locations.forEach((l, fromIdx) => {
+      l.heroes.forEach((h) => {
+        pNow.locations.forEach((dest, toIdx) => {
+          if (toIdx !== fromIdx) {
+            moveOpts.push({
+              id: `hero:${fromIdx}:${h.uid}:${toIdx}`,
+              label: `Héroe ${h.name} → ${dest.name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          }
+        });
+      });
+      l.allies.forEach((a) => {
+        pNow.locations.forEach((dest, toIdx) => {
+          if (toIdx !== fromIdx) {
+            moveOpts.push({
+              id: `ally:${fromIdx}:${a.uid}:${toIdx}`,
+              label: `Aliado ${a.name} → ${dest.name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          }
+        });
+      });
+      l.items.forEach((it) => {
+        pNow.locations.forEach((dest, toIdx) => {
+          if (toIdx !== fromIdx) {
+            moveOpts.push({
+              id: `item:${fromIdx}:${it.uid}:${toIdx}`,
+              label: `Objeto ${it.name} → ${dest.name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          }
+        });
+      });
+      (l.fateItems ?? []).forEach((it) => {
+        pNow.locations.forEach((dest, toIdx) => {
+          if (toIdx !== fromIdx) {
+            moveOpts.push({
+              id: `fateitem:${fromIdx}:${it.uid}:${toIdx}`,
+              label: `Objeto Destino ${it.name} → ${dest.name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          }
+        });
+      });
+    });
+    if (moveOpts.length > 0) {
+      return {
+        ...checked,
+        pending: nvMakeChoice({
+          villainId: 'tamatoa',
+          actorPlayerIndex: playerIndex,
+          title: 'Monstruo Árbol — Mover Carta en Juego',
+          subtitle: 'Al derrotar a un Héroe con Monstruo Árbol, puedes mover cualquier carta en juego a una nueva locación.',
+          cardName: 'Monstruo Árbol',
+          cardDefId: 'tm_tree_monster',
+          options: moveOpts.slice(0, 24),
+          allowSkip: true,
+          skipLabel: 'No mover ninguna carta',
+          handlerKey: 'tm_tree_monster_move',
+          context: { playerIndex },
+          resumePending: checked.pending ?? null,
+        }),
+      };
+    }
+  }
+  return checked;
 }
 
 export function onTamatoaEndTurn(state: GameState, playerIndex: number): GameState {
@@ -393,9 +468,47 @@ export function onTamatoaEndTurn(state: GameState, playerIndex: number): GameSta
 export function handleTamatoaPlayCard(
   state: GameState,
   playerIndex: number,
-  card: CardInstance
+  card: CardInstance,
+  locIdx?: number
 ): GameState | null {
   const player = state.players[playerIndex];
+
+  // Eight-Eyed Bats passive: whenever an Ally is played, offer moving Eight-Eyed Bats to its location
+  const maybeOfferBatsMove = (s: GameState): GameState => {
+    if (card.type !== 'ally' || locIdx === undefined) return s;
+    const p = s.players[playerIndex];
+    const batsEntries: Array<{ fromIdx: number; bat: CardInstance }> = [];
+    p.locations.forEach((l, li) => {
+      if (li === locIdx) return;
+      l.allies.forEach((a) => {
+        if (a.defId === 'tm_eight_eyed_bats' && a.uid !== card.uid) {
+          batsEntries.push({ fromIdx: li, bat: a });
+        }
+      });
+    });
+    if (batsEntries.length === 0) return s;
+    return {
+      ...s,
+      pending: nvMakeChoice({
+        villainId: 'tamatoa',
+        actorPlayerIndex: playerIndex,
+        title: 'Murciélagos de Ocho Ojos',
+        subtitle: `Jugaste a ${card.name} en ${p.locations[locIdx].name}. ¿Mover Murciélagos de Ocho Ojos allí?`,
+        cardName: 'Murciélagos de Ocho Ojos',
+        cardDefId: 'tm_eight_eyed_bats',
+        options: batsEntries.map(({ fromIdx, bat }) => ({
+          id: `${fromIdx}:${bat.uid}:${locIdx}`,
+          label: `Mover ${bat.name} → ${p.locations[locIdx].name}`,
+          sublabel: `Desde ${p.locations[fromIdx].name}`,
+        })),
+        allowSkip: true,
+        skipLabel: 'Mantenerlos en su locación',
+        handlerKey: 'tm_bats_move_to_ally',
+        context: { playerIndex },
+        resumePending: s.pending ?? null,
+      }),
+    };
+  };
   switch (card.effectKey) {
     case 'tm_mauis_hook':
       return checkTamatoaInstantWin(state, playerIndex);
@@ -408,7 +521,7 @@ export function handleTamatoaPlayCard(
       return nvLog(
         nvReplacePlayer({ ...state, rngSeed: dr.nextSeed }, playerIndex, dr.player),
         playerIndex,
-        `Carnada: Tamatoa roba ${dr.drawn.length} carta(s).`,
+        `Carnada: Tamatoa roba ${pluralize(dr.drawn.length, 'carta', 'cartas')}.`,
         'action'
       );
     }
@@ -439,7 +552,7 @@ export function handleTamatoaPlayCard(
       return nvLog(
         nvReplacePlayer({ ...state, rngSeed: dr.nextSeed }, playerIndex, dr.player),
         playerIndex,
-        `Te Lo Diré Cantando barajó ${toShuffle.length} carta(s) y robó ${dr.drawn.length}.`,
+        `Te Lo Diré Cantando barajó ${pluralize(toShuffle.length, 'carta', 'cartas')} y robó ${dr.drawn.length}.`,
         'action'
       );
     }
@@ -501,7 +614,7 @@ export function handleTamatoaPlayCard(
       return nvLog(
         nextState,
         playerIndex,
-        `Crustáceo con el Poder de la Creación reveló 4 cartas de Destino y jugó ${items.length} Objeto(s).`,
+        `Crustáceo con el Poder de la Creación reveló 4 cartas de Destino y jugó ${pluralize(items.length, 'Objeto', 'Objetos')}.`,
         'action'
       );
     }
@@ -571,7 +684,7 @@ export function handleTamatoaPlayCard(
       );
     }
     default:
-      return null;
+      return card.type === 'ally' ? maybeOfferBatsMove(state) : null;
   }
 }
 
@@ -740,6 +853,109 @@ export function handleTamatoaFateCard(
         'fate'
       );
     }
+    case 'tm_escape':
+    case 'tm_f_escape': {
+      const opts: Array<{ id: string; label: string; sublabel: string }> = [];
+      target.locations.forEach((l, fromIdx) => {
+        const adj = [fromIdx - 1, fromIdx + 1].filter(
+          (i) => i >= 0 && i < target.locations.length
+        );
+        l.heroes.forEach((h) => {
+          adj.forEach((toIdx) => {
+            opts.push({
+              id: `hero:${fromIdx}:${h.uid}:${toIdx}`,
+              label: `Mover Héroe ${h.name} → ${target.locations[toIdx].name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          });
+        });
+        l.items.forEach((it) => {
+          adj.forEach((toIdx) => {
+            opts.push({
+              id: `item:${fromIdx}:${it.uid}:${toIdx}`,
+              label: `Mover Objeto ${it.name} → ${target.locations[toIdx].name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          });
+        });
+        (l.fateItems ?? []).forEach((it) => {
+          adj.forEach((toIdx) => {
+            opts.push({
+              id: `fateitem:${fromIdx}:${it.uid}:${toIdx}`,
+              label: `Mover Objeto ${it.name} → ${target.locations[toIdx].name}`,
+              sublabel: `Desde ${l.name}`,
+            });
+          });
+        });
+      });
+      if (opts.length === 0) {
+        return nvLog(state, actorIndex, 'Escape: no hay Héroes ni Objetos no adjuntos para mover.', 'fate');
+      }
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'tamatoa',
+          actorPlayerIndex: actorIndex,
+          title: 'Escape',
+          subtitle: 'Mueve un Héroe o un Objeto no adjunto a una locación adyacente.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: opts,
+          allowSkip: true,
+          handlerKey: 'tm_escape_exec',
+          context: { targetIndex, actorIndex },
+        }),
+      };
+    }
+    case 'tm_mini_maui':
+    case 'tm_f_mini_maui': {
+      let deck = [...(target.mauiDeck ?? [])];
+      let discard = [...(target.mauiDiscard ?? [])];
+      let seed = state.rngSeed;
+      if (deck.length < 3 && discard.length > 0) {
+        const sh = nvShuffle(discard, seed);
+        deck = [...deck, ...sh.shuffled];
+        discard = [];
+        seed = sh.nextSeed;
+      }
+      const topCards = deck.slice(0, Math.min(3, deck.length));
+      const restDeck = deck.slice(topCards.length);
+      if (topCards.length <= 1) {
+        return nvLog(
+          nvReplacePlayer({ ...state, rngSeed: seed }, targetIndex, {
+            ...target,
+            mauiDeck: [...topCards, ...restDeck],
+            mauiDiscard: discard,
+          }),
+          actorIndex,
+          'Mini Maui miró las cartas superiores del mazo de Maui.',
+          'fate'
+        );
+      }
+      const prepState = nvReplacePlayer({ ...state, rngSeed: seed }, targetIndex, {
+        ...target,
+        mauiDeck: restDeck,
+        mauiDiscard: discard,
+      });
+      return {
+        ...prepState,
+        pending: nvMakeChoice({
+          villainId: 'tamatoa',
+          actorPlayerIndex: actorIndex,
+          title: 'Mini Maui — Ordenar mazo de Maui (1ª arriba)',
+          subtitle: 'Mira las 3 cartas superiores del mazo de Maui y elige cuál irá 1ª arriba.',
+          cardName: card.name,
+          cardDefId: card.defId,
+          options: topCards.map((c) => ({
+            id: c.uid,
+            label: c.name,
+            sublabel: c.description,
+          })),
+          handlerKey: 'tm_mini_maui_order',
+          context: { targetIndex, actorIndex, pool: topCards, ordered: [] },
+        }),
+      };
+    }
     default:
       return null;
   }
@@ -810,6 +1026,207 @@ export function resolveTamatoaChoice(
         'action'
       );
       return onTamatoaHeroDefeated(nextState, playerIndex, li, hero);
+    }
+    case 'tm_escape_exec': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const tPlayer = base.players[targetIndex];
+      const [kind, fromStr, uid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      if (kind === 'hero') {
+        const hero = tPlayer.locations[fromIdx]?.heroes.find((h) => h.uid === uid);
+        if (!hero) return base;
+        let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+          ...l,
+          heroes: l.heroes.filter((h) => h.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          heroes: [...l.heroes, hero],
+        }));
+        return nvLog(
+          nvReplacePlayer(base, targetIndex, nextP),
+          actorIndex,
+          `Escape movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
+          'fate'
+        );
+      }
+      if (kind === 'item') {
+        const item = tPlayer.locations[fromIdx]?.items.find((it) => it.uid === uid);
+        if (!item) return base;
+        let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+          ...l,
+          items: l.items.filter((it) => it.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          items: [...l.items, item],
+        }));
+        return checkTamatoaInstantWin(
+          nvLog(
+            nvReplacePlayer(base, targetIndex, nextP),
+            actorIndex,
+            `Escape movió ${item.name} a ${nextP.locations[toIdx].name}.`,
+            'fate'
+          ),
+          targetIndex
+        );
+      }
+      const fateItem = (tPlayer.locations[fromIdx]?.fateItems ?? []).find((it) => it.uid === uid);
+      if (!fateItem) return base;
+      let nextP = nvUpdateLocation(tPlayer, fromIdx, (l) => ({
+        ...l,
+        fateItems: (l.fateItems ?? []).filter((it) => it.uid !== uid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        fateItems: [...(l.fateItems ?? []), fateItem],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, nextP),
+        actorIndex,
+        `Escape movió ${fateItem.name} a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'tm_mini_maui_order': {
+      const targetIndex = (context.targetIndex as number) ?? playerIndex;
+      const actorIndex = (context.actorIndex as number) ?? state.activePlayerIndex;
+      const pool = (context.pool as FateCardInstance[]) ?? [];
+      const ordered = (context.ordered as FateCardInstance[]) ?? [];
+      const picked = pool.find((c) => c.uid === optionId);
+      if (!picked) return base;
+      const remaining = pool.filter((c) => c.uid !== optionId);
+      const nextOrdered = [...ordered, picked];
+      if (remaining.length > 1) {
+        return {
+          ...base,
+          pending: nvMakeChoice({
+            villainId: 'tamatoa',
+            actorPlayerIndex: actorIndex,
+            title: `Mini Maui — Ordenar mazo de Maui (${nextOrdered.length + 1}ª arriba)`,
+            subtitle: 'Elige la siguiente carta superior del mazo de Maui.',
+            options: remaining.map((c) => ({
+              id: c.uid,
+              label: c.name,
+              sublabel: c.description,
+            })),
+            handlerKey: 'tm_mini_maui_order',
+            context: { targetIndex, actorIndex, pool: remaining, ordered: nextOrdered },
+          }),
+        };
+      }
+      const finalTop = [...nextOrdered, ...remaining];
+      const tPlayer = base.players[targetIndex];
+      return nvLog(
+        nvReplacePlayer(base, targetIndex, {
+          ...tPlayer,
+          mauiDeck: [...finalTop, ...(tPlayer.mauiDeck ?? [])],
+        }),
+        actorIndex,
+        `Mini Maui reordenó las ${finalTop.length} cartas superiores del mazo de Maui.`,
+        'fate'
+      );
+    }
+    case 'tm_bats_move_to_ally': {
+      const [fromStr, batUid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      const bat = player.locations[fromIdx]?.allies.find((a) => a.uid === batUid);
+      if (!bat) return base;
+      let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+        ...l,
+        allies: l.allies.filter((a) => a.uid !== batUid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        allies: [...l.allies, bat],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, playerIndex, nextP),
+        playerIndex,
+        `Murciélagos de Ocho Ojos volaron a ${nextP.locations[toIdx].name}.`,
+        'action'
+      );
+    }
+    case 'tm_tree_monster_move': {
+      const [kind, fromStr, uid, toStr] = optionId.split(':');
+      const fromIdx = Number(fromStr);
+      const toIdx = Number(toStr);
+      if (kind === 'hero') {
+        const hero = player.locations[fromIdx]?.heroes.find((h) => h.uid === uid);
+        if (!hero) return base;
+        let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+          ...l,
+          heroes: l.heroes.filter((h) => h.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          heroes: [...l.heroes, hero],
+        }));
+        return nvLog(
+          nvReplacePlayer(base, playerIndex, nextP),
+          playerIndex,
+          `Monstruo Árbol movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
+          'action'
+        );
+      }
+      if (kind === 'ally') {
+        const ally = player.locations[fromIdx]?.allies.find((a) => a.uid === uid);
+        if (!ally) return base;
+        let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+          ...l,
+          allies: l.allies.filter((a) => a.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          allies: [...l.allies, ally],
+        }));
+        return nvLog(
+          nvReplacePlayer(base, playerIndex, nextP),
+          playerIndex,
+          `Monstruo Árbol movió a ${ally.name} a ${nextP.locations[toIdx].name}.`,
+          'action'
+        );
+      }
+      if (kind === 'item') {
+        const item = player.locations[fromIdx]?.items.find((it) => it.uid === uid);
+        if (!item) return base;
+        let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+          ...l,
+          items: l.items.filter((it) => it.uid !== uid),
+        }));
+        nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+          ...l,
+          items: [...l.items, item],
+        }));
+        return checkTamatoaInstantWin(
+          nvLog(
+            nvReplacePlayer(base, playerIndex, nextP),
+            playerIndex,
+            `Monstruo Árbol movió ${item.name} a ${nextP.locations[toIdx].name}.`,
+            'action'
+          ),
+          playerIndex
+        );
+      }
+      const fateItem = (player.locations[fromIdx]?.fateItems ?? []).find((it) => it.uid === uid);
+      if (!fateItem) return base;
+      let nextP = nvUpdateLocation(player, fromIdx, (l) => ({
+        ...l,
+        fateItems: (l.fateItems ?? []).filter((it) => it.uid !== uid),
+      }));
+      nextP = nvUpdateLocation(nextP, toIdx, (l) => ({
+        ...l,
+        fateItems: [...(l.fateItems ?? []), fateItem],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, playerIndex, nextP),
+        playerIndex,
+        `Monstruo Árbol movió ${fateItem.name} a ${nextP.locations[toIdx].name}.`,
+        'action'
+      );
     }
     default:
       return base;

@@ -153,7 +153,7 @@ export interface FateCardInstance {
   effectKey?: string;
   attachedItems?: FateCardInstance[];
   stolenItems?: CardInstance[]; // Villain Items attached to Hero (Aladdin/Abu stolen items, King Triton's Trident)
-  bindingContracts?: CardInstance[]; // Ursula Binding Contracts attached to this Hero
+  bindingContracts?: CardInstance[]; // Úrsula Binding Contracts attached to this Hero
   mortalityPotions?: CardInstance[]; // Hades Mortality Potion attached to this Hero
   frogForms?: CardInstance[]; // Dr. Facilier Frog Form (-2 Strength) attached to this Hero
   isKronkAsHero?: boolean; // Yzma Kronk flipped to Hero side when >= 3 Power on him
@@ -474,12 +474,29 @@ export type PendingInteraction =
         | 'syn_not_a_sidekick'
         | 'syn_whos_super_now'
         | 'oogie_trick_or_treat'
-        | 'oogie_santa_bring';
+        | 'oogie_santa_bring'
+        | 'dj_ill_take_that_as_a_no'
+        | 'dj_theyre_here'
+        | 'dj_wyvern_speaks'
+        | 'ed_amazing_fans'
+        | 'ed_most_beloved_musician'
+        | 'kc_out_of_order'
+        | 'kc_most_powerful_virus'
+        | 'ph_dont_feel'
+        | 'ph_finish_sandwiches'
+        | 'ss_just_a_bunch_of_hocus_pocus'
+        | 'ss_were_young_well_younger'
+        | 'sk_how_interesting'
+        | 'sk_trust_in_me'
+        | 'tm_fish_are_dumb'
+        | 'tm_not_so_tough';
       fateActorPlayerIndex?: number;
       fateSlotId?: string;
       maxStrength?: number;
       cardsDiscardedCount?: number;
       playedCardCost?: number;
+      powerGainedAmount?: number;
+      endTurnAfterCondition?: boolean;
       resumePending?: PendingInteraction | null;
     }
   | {
