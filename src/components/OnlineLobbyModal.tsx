@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bot, Check, Copy, Globe, Link2, Loader2, Play, User, Users, Wifi, X } from 'lucide-react';
 import {
   getInviteUrl,
@@ -39,14 +39,22 @@ export function OnlineLobbyModal({
   onLeaveRoom,
   onClose,
 }: OnlineLobbyModalProps) {
-  const [tab, setTab] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
+  const normalizedInitial = normalizeRoomCode(initialRoomCode);
+  const [tab, setTab] = useState<'create' | 'join'>(normalizedInitial ? 'join' : 'create');
   const [playerName, setPlayerName] = useState('');
-  const [roomInput, setRoomInput] = useState(normalizeRoomCode(initialRoomCode));
+  const [roomInput, setRoomInput] = useState(normalizedInitial);
   const [seatCount, setSeatCount] = useState<2 | 3 | 4 | 5 | 6>(2);
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal');
   const [hostVillain, setHostVillain] = useState<VillainId>('prince_john');
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (normalizedInitial) {
+      setTab('join');
+      setRoomInput(normalizedInitial);
+    }
+  }, [normalizedInitial]);
 
   const handleCopyCode = async () => {
     if (!lobby?.roomCode) return;
@@ -77,20 +85,20 @@ export function OnlineLobbyModal({
       role="dialog"
       aria-modal="true"
       aria-label="Multijugador Online"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 light:bg-[#23192D]/50 backdrop-blur-sm p-4"
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#C8A253]/50 bg-[#181222] text-[#F5EFE2] shadow-2xl p-5 space-y-4">
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto villain-scroll rounded-2xl border border-[#C8A253]/50 light:border-[#B89047]/60 bg-[#181222] light:bg-[#FCF8F0] text-[#F5EFE2] light:text-[#22182C] shadow-2xl p-5 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 light:border-[#B89047]/30 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#271E36] border border-[#C8A253]/50 flex items-center justify-center text-[#F5CE6B]">
+            <div className="w-9 h-9 rounded-lg bg-[#271E36] light:bg-[#F3E8CE] border border-[#C8A253]/50 light:border-[#B89047]/55 flex items-center justify-center text-[#F5CE6B] light:text-[#875307]">
               <Globe className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-[#FAF2E1]">
+              <h2 className="font-display text-lg font-bold text-[#FAF2E1] light:text-[#22182C]">
                 Multijugador Online (2–6 Jugadores)
               </h2>
-              <p className="text-[11px] text-[#BFB3CB]">
+              <p className="text-[11px] text-[#BFB3CB] light:text-[#5B4C6A]">
                 Juega en tiempo real desde distintos dispositivos vía WebRTC P2P
               </p>
             </div>
@@ -102,7 +110,7 @@ export function OnlineLobbyModal({
               onClose();
             }}
             aria-label="Cerrar"
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[#D5C9DF] cursor-pointer"
+            className="p-1.5 rounded-lg bg-white/5 light:bg-[#EFE6D4] hover:bg-white/15 light:hover:bg-[#E5D6B8] text-[#D5C9DF] light:text-[#443554] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -110,12 +118,27 @@ export function OnlineLobbyModal({
 
         {/* Error banner */}
         {lobby?.status === 'error' && lobby.errorMessage && (
-          <div className="rounded-xl border border-rose-400/50 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2">
-            <span>{lobby.errorMessage}</span>
+          <div
+            data-testid="online-error-banner"
+            className="rounded-xl border border-rose-400/50 light:border-rose-600/45 bg-rose-950/50 light:bg-rose-50 px-3.5 py-2.5 text-xs text-rose-200 light:text-rose-900 flex items-center justify-between gap-3"
+          >
+            <span className="leading-relaxed">{lobby.errorMessage}</span>
             <button
               type="button"
-              onClick={onLeaveRoom}
-              className="px-2.5 py-1 rounded bg-rose-500/30 hover:bg-rose-500/50 text-white font-semibold cursor-pointer shrink-0"
+              data-testid="online-retry-btn"
+              onClick={() => {
+                if (lobby.role === 'guest') {
+                  const targetCode = normalizeRoomCode(lobby.roomCode || roomInput);
+                  if (targetCode.length >= 4) {
+                    setTab('join');
+                    setRoomInput(targetCode);
+                    onJoinRoom(targetCode, playerName || 'Invitado');
+                    return;
+                  }
+                }
+                onLeaveRoom();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-500/35 light:bg-rose-600 hover:bg-rose-500/55 light:hover:bg-rose-700 text-white font-semibold cursor-pointer shrink-0"
             >
               Reintentar
             </button>
@@ -126,19 +149,19 @@ export function OnlineLobbyModal({
         {isInRoom && lobby ? (
           <div className="space-y-4">
             {/* Room Code & Share Bar */}
-            <div className="rounded-xl border border-[#F5CE6B]/45 bg-[#221933] p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-[#F5CE6B]/45 light:border-[#B89047]/55 bg-[#221933] light:bg-[#F3EBDC] p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-[#C8B9D6] flex items-center gap-1.5">
-                  <Wifi className="w-3 h-3 text-emerald-400" />
+                <div className="text-[10px] uppercase tracking-widest text-[#C8B9D6] light:text-[#5B4C6A] flex items-center gap-1.5">
+                  <Wifi className="w-3 h-3 text-emerald-400 light:text-emerald-700" />
                   {lobby.status === 'connecting'
-                    ? 'Conectando a la red P2P...'
+                    ? (lobby.statusMessage || 'Conectando a la red P2P...')
                     : lobby.role === 'host'
                       ? 'Sala abierta — Comparte este código'
                       : 'Conectado a la sala'}
                 </div>
                 <div
                   data-testid="online-room-code"
-                  className="font-mono text-2xl font-extrabold tracking-[0.22em] text-[#F5CE6B] mt-0.5"
+                  className="font-mono text-2xl font-extrabold tracking-[0.22em] text-[#F5CE6B] light:text-[#7A4D08] mt-0.5"
                 >
                   {lobby.roomCode}
                 </div>
@@ -147,17 +170,17 @@ export function OnlineLobbyModal({
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#FAF2E1] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 light:bg-[#FCF8F0] hover:bg-white/20 light:hover:bg-[#EFE5D1] light:border light:border-[#B89047]/40 text-xs font-semibold text-[#FAF2E1] light:text-[#22182C] cursor-pointer"
                 >
-                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400 light:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedCode ? 'Copiado' : 'Copiar código'}
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C8A253]/25 hover:bg-[#C8A253]/40 border border-[#C8A253]/50 text-xs font-semibold text-[#FCE4A6] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C8A253]/25 light:bg-[#EBDAB2] hover:bg-[#C8A253]/40 light:hover:bg-[#E2CC97] border border-[#C8A253]/50 light:border-[#B89047]/60 text-xs font-semibold text-[#FCE4A6] light:text-[#6E4406] cursor-pointer"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5" />}
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400 light:text-emerald-700" /> : <Link2 className="w-3.5 h-3.5" />}
                   {copiedLink ? 'Enlace copiado' : 'Copiar enlace'}
                 </button>
               </div>
@@ -166,7 +189,7 @@ export function OnlineLobbyModal({
             {/* Host Controls: Seat Count & AI Difficulty */}
             {lobby.role === 'host' && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] border border-white/10">
+                <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] light:bg-[#EFE6D4] border border-white/10 light:border-[#B89047]/35">
                   {([2, 3, 4, 5, 6] as const).map((cnt) => (
                     <button
                       key={cnt}
@@ -175,7 +198,7 @@ export function OnlineLobbyModal({
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer ${
                         lobby.seats.length === cnt
                           ? 'bg-[#C8A253] text-[#140F1A]'
-                          : 'text-[#C8BEA9] hover:text-white'
+                          : 'text-[#C8BEA9] light:text-[#443554] hover:text-white light:hover:text-[#22182C]'
                       }`}
                     >
                       <Users className="w-3 h-3" />
@@ -184,10 +207,10 @@ export function OnlineLobbyModal({
                   ))}
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#D8C59B]">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#D8C59B] light:text-[#5B4C6A]">
                     Dificultad de la IA
                   </span>
-                  <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] border border-white/10">
+                  <div className="inline-flex items-center p-1 rounded-lg bg-[#140F1C] light:bg-[#EFE6D4] border border-white/10 light:border-[#B89047]/35">
                     {AI_DIFFICULTY_ORDER.map((diff) => {
                       const meta = AI_DIFFICULTY_META[diff];
                       return (
@@ -199,7 +222,7 @@ export function OnlineLobbyModal({
                           className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                             lobby.difficulty === diff
                               ? 'bg-[#C8A253] text-[#140F1A]'
-                              : 'text-[#A99EB2] hover:text-white'
+                              : 'text-[#A99EB2] light:text-[#443554] hover:text-white light:hover:text-[#22182C]'
                           }`}
                         >
                           {meta.label}
@@ -223,8 +246,8 @@ export function OnlineLobbyModal({
                     key={seat.seatIndex}
                     className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border ${
                       isMine
-                        ? 'bg-[#281E38] border-[#F5CE6B]/70'
-                        : 'bg-[#140F1C] border-white/10'
+                        ? 'bg-[#281E38] light:bg-[#F7EDD7] border-[#F5CE6B]/70 light:border-[#B89047]'
+                        : 'bg-[#140F1C] light:bg-[#F3EBDC] border-white/10 light:border-[#B89047]/30'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -234,28 +257,28 @@ export function OnlineLobbyModal({
                         className="w-9 h-9 rounded-lg object-cover border border-[#C8A253]/50 shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#FAF2E1]">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#FAF2E1] light:text-[#22182C]">
                           <span>J{seat.seatIndex + 1}: {seat.playerName}</span>
                           {seat.isHost && (
-                            <span className="px-1.5 py-px rounded bg-[#C8A253]/25 text-[#F5CE6B] text-[9.5px] uppercase">
+                            <span className="px-1.5 py-px rounded bg-[#C8A253]/25 light:bg-[#EBDAB2] text-[#F5CE6B] light:text-[#7A4D08] text-[9.5px] uppercase">
                               Host
                             </span>
                           )}
                           {isMine && (
-                            <span className="px-1.5 py-px rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] uppercase">
+                            <span className="px-1.5 py-px rounded bg-emerald-500/20 light:bg-emerald-100 text-emerald-300 light:text-emerald-800 text-[9.5px] uppercase">
                               Tú
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[#BFB3CB] flex items-center gap-1">
+                        <div className="text-[11px] text-[#BFB3CB] light:text-[#5B4C6A] flex items-center gap-1">
                           {seat.isAi ? (
                             <>
-                              <Bot className="w-3 h-3 text-[#A78BFA]" />
+                              <Bot className="w-3 h-3 text-[#A78BFA] light:text-[#6D28D9]" />
                               <span>Asiento IA (se ocupa si se une alguien)</span>
                             </>
                           ) : (
                             <>
-                              <User className="w-3 h-3 text-emerald-400" />
+                              <User className="w-3 h-3 text-emerald-400 light:text-emerald-700" />
                               <span>Conectado</span>
                             </>
                           )}
@@ -270,16 +293,16 @@ export function OnlineLobbyModal({
                         onChange={(e) =>
                           onPickVillain(seat.seatIndex, e.target.value as VillainId)
                         }
-                        className="bg-[#1F172C] border border-[#C8A253]/45 rounded-lg px-2.5 py-1.5 text-xs font-display font-bold text-[#FAF2E1] cursor-pointer"
+                        className="bg-[#1F172C] light:bg-[#FCF8F0] border border-[#C8A253]/45 light:border-[#B89047]/55 rounded-lg px-2.5 py-1.5 text-xs font-display font-bold text-[#FAF2E1] light:text-[#22182C] cursor-pointer"
                       >
                         {VILLAIN_LIST.map((v) => (
-                          <option key={v.id} value={v.id} className="bg-[#181222]">
+                          <option key={v.id} value={v.id} className="bg-[#181222] light:bg-[#FCF8F0] light:text-[#22182C]">
                             {v.name}
                           </option>
                         ))}
                       </select>
                     ) : (
-                      <span className="font-display text-xs font-bold text-[#F5CE6B]">
+                      <span className="font-display text-xs font-bold text-[#F5CE6B] light:text-[#7A4D08]">
                         {vDef.name}
                       </span>
                     )}
@@ -289,11 +312,11 @@ export function OnlineLobbyModal({
             </div>
 
             {/* Footer actions */}
-            <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10 light:border-[#B89047]/30">
               <button
                 type="button"
                 onClick={onLeaveRoom}
-                className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#E5DAEE] cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-white/10 light:bg-[#EFE5D1] hover:bg-white/20 light:hover:bg-[#E7D8BA] light:border light:border-[#B89047]/40 text-xs font-semibold text-[#E5DAEE] light:text-[#2D203B] cursor-pointer"
               >
                 Salir de la sala
               </button>
@@ -312,8 +335,8 @@ export function OnlineLobbyModal({
                   Iniciar Partida Online
                 </button>
               ) : (
-                <div className="inline-flex items-center gap-2 text-xs text-[#D5C9DF]">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#F5CE6B]" />
+                <div className="inline-flex items-center gap-2 text-xs text-[#D5C9DF] light:text-[#443554]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#F5CE6B] light:text-[#875307]" />
                   Esperando a que el anfitrión inicie la partida...
                 </div>
               )}
@@ -322,14 +345,14 @@ export function OnlineLobbyModal({
         ) : (
           /* Create / Join Tabs */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#120D1A] border border-white/10">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#120D1A] light:bg-[#EFE6D4] border border-white/10 light:border-[#B89047]/35">
               <button
                 type="button"
                 onClick={() => setTab('create')}
                 className={`py-2 rounded-lg font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition ${
                   tab === 'create'
-                    ? 'bg-[#C8A253] text-[#140F1A]'
-                    : 'text-[#C8BEA9] hover:text-white'
+                    ? 'bg-[#C8A253] text-[#140F1A] shadow-xs'
+                    : 'text-[#C8BEA9] light:text-[#4E3F5E] hover:text-white light:hover:text-[#22182C]'
                 }`}
               >
                 Crear Sala
@@ -339,8 +362,8 @@ export function OnlineLobbyModal({
                 onClick={() => setTab('join')}
                 className={`py-2 rounded-lg font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition ${
                   tab === 'join'
-                    ? 'bg-[#C8A253] text-[#140F1A]'
-                    : 'text-[#C8BEA9] hover:text-white'
+                    ? 'bg-[#C8A253] text-[#140F1A] shadow-xs'
+                    : 'text-[#C8BEA9] light:text-[#4E3F5E] hover:text-white light:hover:text-[#22182C]'
                 }`}
               >
                 Unirse con Código
@@ -349,7 +372,7 @@ export function OnlineLobbyModal({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#DED2E8] mb-1">
+                <label className="block text-xs font-semibold text-[#DED2E8] light:text-[#3A2B4C] mb-1">
                   Tu nombre en la mesa
                 </label>
                 <input
@@ -358,7 +381,7 @@ export function OnlineLobbyModal({
                   onChange={(e) => setPlayerName(e.target.value)}
                   placeholder="Ej. Jorge"
                   maxLength={24}
-                  className="w-full px-3.5 py-2 rounded-lg bg-[#120D1A] border border-white/15 focus:border-[#F5CE6B] focus:outline-none text-sm text-white"
+                  className="w-full px-3.5 py-2 rounded-lg bg-[#120D1A] light:bg-[#FAF5EA] border border-white/15 light:border-[#C8AE7D] focus:border-[#F5CE6B] light:focus:border-[#9A6818] focus:outline-none text-sm text-white light:text-[#22182C] light:placeholder:text-[#847493]"
                 />
               </div>
 
@@ -366,23 +389,23 @@ export function OnlineLobbyModal({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-[#DED2E8] mb-1">
+                      <label className="block text-xs font-semibold text-[#DED2E8] light:text-[#3A2B4C] mb-1">
                         Tu Villano inicial
                       </label>
                       <select
                         value={hostVillain}
                         onChange={(e) => setHostVillain(e.target.value as VillainId)}
-                        className="w-full px-3 py-2 rounded-lg bg-[#120D1A] border border-white/15 text-sm text-white cursor-pointer"
+                        className="w-full px-3 py-2 rounded-lg bg-[#120D1A] light:bg-[#FAF5EA] border border-white/15 light:border-[#C8AE7D] text-sm text-white light:text-[#22182C] cursor-pointer"
                       >
                         {VILLAIN_LIST.map((v) => (
-                          <option key={v.id} value={v.id} className="bg-[#181222]">
+                          <option key={v.id} value={v.id} className="bg-[#181222] light:bg-[#FCF8F0] light:text-[#22182C]">
                             {v.name}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#DED2E8] mb-1">
+                      <label className="block text-xs font-semibold text-[#DED2E8] light:text-[#3A2B4C] mb-1">
                         Número de jugadores (2–6)
                       </label>
                       <div className="grid grid-cols-5 gap-1">
@@ -393,8 +416,8 @@ export function OnlineLobbyModal({
                             onClick={() => setSeatCount(cnt)}
                             className={`py-2 rounded-lg text-xs font-bold cursor-pointer border ${
                               seatCount === cnt
-                                ? 'bg-[#C8A253] text-[#140F1A] border-[#F5CE6B]'
-                                : 'bg-[#120D1A] text-[#C8BEA9] border-white/10 hover:border-white/30'
+                                ? 'bg-[#C8A253] text-[#140F1A] border-[#F5CE6B] light:border-[#9A6818]'
+                                : 'bg-[#120D1A] light:bg-[#F3EBDC] text-[#C8BEA9] light:text-[#443554] border-white/10 light:border-[#C8AE7D]/70 hover:border-white/30 light:hover:border-[#9A6818]'
                             }`}
                           >
                             {cnt}J
@@ -405,10 +428,10 @@ export function OnlineLobbyModal({
                   </div>
                   <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
                     <div className="flex flex-col gap-1">
-                      <span className="text-xs font-semibold text-[#DED2E8]">
+                      <span className="text-xs font-semibold text-[#DED2E8] light:text-[#3A2B4C]">
                         Dificultad de la IA
                       </span>
-                      <div className="inline-flex items-center p-1 rounded-lg bg-[#120D1A] border border-white/10">
+                      <div className="inline-flex items-center p-1 rounded-lg bg-[#120D1A] light:bg-[#EFE6D4] border border-white/10 light:border-[#B89047]/35">
                         {AI_DIFFICULTY_ORDER.map((diff) => {
                           const meta = AI_DIFFICULTY_META[diff];
                           return (
@@ -421,7 +444,7 @@ export function OnlineLobbyModal({
                               className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                                 difficulty === diff
                                   ? 'bg-[#C8A253] text-[#140F1A]'
-                                  : 'text-[#A99EB2] hover:text-white'
+                                  : 'text-[#A99EB2] light:text-[#443554] hover:text-white light:hover:text-[#22182C]'
                               }`}
                             >
                               {meta.label}
@@ -446,16 +469,17 @@ export function OnlineLobbyModal({
               ) : (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-[#DED2E8] mb-1">
+                    <label className="block text-xs font-semibold text-[#DED2E8] light:text-[#3A2B4C] mb-1">
                       Código de sala (6 caracteres)
                     </label>
                     <input
                       type="text"
+                      data-testid="online-room-code-input"
                       value={roomInput}
                       onChange={(e) => setRoomInput(normalizeRoomCode(e.target.value))}
                       placeholder="Ej. K7M9P2"
-                      maxLength={6}
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#120D1A] border border-white/15 focus:border-[#F5CE6B] focus:outline-none font-mono text-lg tracking-[0.25em] uppercase text-[#F5CE6B]"
+                      maxLength={64}
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#120D1A] light:bg-[#FAF5EA] border border-white/15 light:border-[#C8AE7D] focus:border-[#F5CE6B] light:focus:border-[#9A6818] focus:outline-none font-mono text-lg tracking-[0.25em] uppercase text-[#F5CE6B] light:text-[#7A4D08] light:placeholder:text-[#9A8AA8]"
                     />
                   </div>
                   <div className="flex justify-end pt-2">

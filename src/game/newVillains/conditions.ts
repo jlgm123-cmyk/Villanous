@@ -693,7 +693,7 @@ export function checkNewVillainOpponentConditions(
         const curP = consumed.state.players[oppIdx];
         const nextP: PlayerState = {
           ...curP,
-          tmActiveCostDiscount: (curP.tmActiveCostDiscount ?? 0) + 1,
+          tmNextTurnCostDiscount: (curP.tmNextTurnCostDiscount ?? 0) + 1,
         };
         return nvLog(
           nvReplacePlayer(consumed.state, oppIdx, nextP),
@@ -1171,7 +1171,7 @@ export function resolveNewVillainConditionPrompt(state: GameState): GameState {
         ...nvLog(
           nvReplacePlayer(base, playerIndex, {
             ...opp,
-            tmActiveCostDiscount: (opp.tmActiveCostDiscount ?? 0) + 1,
+            tmNextTurnCostDiscount: (opp.tmNextTurnCostDiscount ?? 0) + 1,
           }),
           playerIndex,
           `¡Condición No Tan Rudo! En el próximo turno de ${opp.name}, todas sus cartas costarán 1 menos de Poder.`,

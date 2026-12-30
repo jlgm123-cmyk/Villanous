@@ -27,7 +27,8 @@ export type VillainId =
   | 'prince_hans'
   | 'sanderson_sisters'
   | 'shere_khan'
-  | 'tamatoa';
+  | 'tamatoa'
+  | 'torta_evil_twin';
 
 export type GameMode = 'ai' | 'local';
 export type AiDifficulty = 'novice' | 'normal' | 'cunning' | 'master';
@@ -354,7 +355,6 @@ export interface PlayerState {
   phRemovedElsa?: boolean; // Elsa defeated at fully frozen location
   phAdjacentActionsThisTurn?: boolean; // So Desperate for Love: 1 uncovered action from each adjacent location
   phUsedAdjacentLocsThisTurn?: number[]; // Adjacent location indices used this turn
-  phDukeUsedThisTurn?: boolean; // Duke of Weselton once-per-turn Effect search
   // Ernesto de la Cruz
   edPhotoGrid?: boolean[]; // 6 photo cards (2x3): true = face up (Rivera), false = face down (Ernesto)
   // Sanderson Sisters
@@ -368,7 +368,10 @@ export interface PlayerState {
   kcTrackPos?: number; // 0..17 position on Sugar Rush Speedway figure-8 track
   kcRacerPos?: number | null; // null until first Glitch attached to Vanellope, then 0..17
   kcTurboTasticThisTurn?: boolean; // Turbo-Tastic: ignore covered actions this turn
-  kcPayToRaceUsedThisTurn?: boolean; // Pay to Race before actions
+  // Torta's Evil Twin
+  tetSweetHeroesVanquished?: number; // Number of Sweet Heroes vanquished with Robot Allies (need 3 + 3 Robots in Laura's Room)
+  tetCannotPlayAlliesNextTurn?: boolean; // Production Sabotage: blocks playing Allies on next turn
+  tetCannotPlayAlliesThisTurn?: boolean; // Production Sabotage active during current turn
 }
 
 export type TurnPhase = 'move' | 'actions' | 'handoff';
@@ -417,12 +420,14 @@ export type PendingInteraction =
       type: 'malice_select_hero';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'tyranny_discard_three';
       playerIndex: number;
       selectedCardUids: string[];
       sourceLabel?: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'condition_prompt';
@@ -504,6 +509,7 @@ export type PendingInteraction =
       playerIndex: number;
       conditionCardUid: string;
       conditionKind?: 'cowardice' | 'cunning' | 'ruthless';
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'aye_aye_sir_select';
@@ -524,6 +530,7 @@ export type PendingInteraction =
       cardUid: string;
       hero: FateCardInstance;
       discardedFates: FateCardInstance[];
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'mr_starkey_move_hero';
@@ -545,6 +552,7 @@ export type PendingInteraction =
       slotId?: string;
       cardUid: string;
       maxCount: number;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'off_with_head_select_hero';
@@ -592,6 +600,7 @@ export type PendingInteraction =
       type: 'manipulation_recover_card';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'binding_contract_select_hero';
@@ -686,6 +695,7 @@ export type PendingInteraction =
       type: 'rage_move_hero';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'brew_poison_select';
@@ -735,6 +745,7 @@ export type PendingInteraction =
       playerIndex: number;
       conditionCardUid: string;
       topThree: CardInstance[];
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'the_cards_will_tell_resolve';
@@ -790,11 +801,13 @@ export type PendingInteraction =
       type: 'terror_recover_card';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'desperation_pick_fortune';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'louis_fortune_pick';
@@ -950,6 +963,7 @@ export type PendingInteraction =
       ltViciousJokesActive?: boolean; // Lady Tremaine: Vicious Practical Jokes lets LT pick which card is played & where
       syndromeTeamworkPending?: FateCardInstance; // Syndrome: 2nd revealed Fate card chained after Teamwork resolves
       syndromeTeamworkIsSecond?: boolean; // Syndrome: marks chained 2nd card drawn with Teamwork
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'yzma_pick_fate_deck';
@@ -1202,6 +1216,7 @@ export type PendingInteraction =
       type: 'pete_mischief_recover';
       playerIndex: number;
       conditionCardUid: string;
+      resumePending?: PendingInteraction | null;
     }
   | {
       type: 'pete_outrage_move';
@@ -1862,6 +1877,8 @@ export interface GameState {
   rngSeed: number;
   nextUid: number;
   declinedConditionUidsThisTurn?: string[];
+  /** Official 5-6 player Fate Token: player currently protected from Fate until another player is Fated */
+  fateTokenHolderIndex?: number | null;
   // Stats tracked for end-of-game summary
   stats: {
     cardsPlayed: number[];

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, Eye, Lock } from 'lucide-react';
+import { Bot, ChevronDown, ChevronUp, Eye, Lock, Shield } from 'lucide-react';
 import {
   getAllyEffectiveStrength,
   getHeroEffectiveStrength,
   getLotsoBuzzLocationIndex,
   getObjectiveProgress,
+  isPlayerProtectedByFateToken,
   isSyndromeOmnidroidActiveOnVillainSide,
   isSyndromeOmnidroidBlockingLocation,
 } from '../game/engine';
 import type { CardInstance, FateCardInstance, GameState, LocationState, PlayerState } from '../game/types';
 import { ASSETS, VILLAINS } from '../game/villains';
+import { SmoothImage } from './SmoothImage';
 import { PowerCauldronIcon, VillainPawn } from './VillainIcons';
 
 interface OpponentRealmsStripProps {
@@ -43,11 +45,10 @@ function InvertedMiniCard({
       title={name}
     >
       {img ? (
-        <img
+        <SmoothImage
           src={img}
           alt={name}
           loading="lazy"
-          referrerPolicy="no-referrer"
           className="w-full h-full object-cover rotate-180"
         />
       ) : (
@@ -91,18 +92,18 @@ export function OpponentRealmsStrip({
         : opponents.length === 3
           ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
           : opponents.length === 4
-            ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
-            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5';
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5';
 
   return (
     <section
       data-testid="opponent-realms-strip"
       aria-label="Tableros rivales en tiempo real"
-      className="relative z-10 w-full bg-[#100C17]/88 border-b border-[#C8A253]/25 px-2.5 py-1 md:px-4"
+      className="relative z-10 w-full bg-[#100C17]/88 light:bg-[#F5ECD9]/78 light:backdrop-blur-sm border-b border-[#C8A253]/25 light:border-[#B89047]/35 px-2.5 py-1 md:px-4 transition-colors"
     >
       <div className="max-w-[1440px] mx-auto">
         <div className="flex items-center justify-between gap-2 mb-1 px-1">
-          <div className="flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-[#D8C59B]">
+          <div className="flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-[#D8C59B] light:text-[#7A4D08]">
             <span>Mesa Rival ({opponents.length}) · Vista invertida en tiempo real</span>
           </div>
           <div className="flex items-center gap-2">
@@ -110,7 +111,7 @@ export function OpponentRealmsStrip({
               <button
                 type="button"
                 onClick={() => onSelectPlayer(handOwnerIndex)}
-                className="px-2.5 py-0.5 rounded bg-[#C8A253] hover:bg-[#E5BE67] text-[#140F1A] font-display text-[10px] font-bold uppercase tracking-wider cursor-pointer"
+                className="px-2.5 py-0.5 rounded bg-[#C8A253] hover:bg-[#E5BE67] text-[#140F1A] font-display text-[10px] font-bold uppercase tracking-wider cursor-pointer shadow-sm"
               >
                 Volver a mi Reino
               </button>
@@ -118,7 +119,7 @@ export function OpponentRealmsStrip({
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-[#DED3E8] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-medium text-[#DED3E8] light:bg-[#EDE1C8] light:hover:bg-[#E2D2B1] light:text-[#2D203B] light:border light:border-[#B89047]/40 cursor-pointer transition-colors"
             >
               {collapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
               {collapsed ? 'Mostrar tableros' : 'Ocultar'}
@@ -133,6 +134,7 @@ export function OpponentRealmsStrip({
               const prog = getObjectiveProgress(opp);
               const isActiveTurn = game.activePlayerIndex === opp.playerIndex;
               const isViewingThis = viewingPlayerIndex === opp.playerIndex;
+              const hasFateToken = isPlayerProtectedByFateToken(game, opp.playerIndex);
               const boardUrl =
                 opp.villainId === 'prince_hans' && opp.phBoardFrozen
                   ? ASSETS.princeHansFrozenBoard
@@ -158,10 +160,10 @@ export function OpponentRealmsStrip({
                   }}
                   className={`group rounded-lg border p-1.5 transition-all cursor-pointer flex flex-col gap-1 ${
                     isActiveTurn
-                      ? 'bg-[#221933]/95 border-[#6EE7B7]/80 shadow-[0_0_16px_rgba(110,231,183,0.28)]'
+                      ? 'bg-[#221933]/95 border-[#6EE7B7]/80 shadow-[0_0_16px_rgba(110,231,183,0.28)] light:bg-[#F2FAF6] light:border-[#1E8E63] light:shadow-[0_4px_14px_rgba(30,142,99,0.18)]'
                       : isViewingThis
-                        ? 'bg-[#241C32]/95 border-[#F5CE6B]/85 shadow-[0_0_16px_rgba(245,206,107,0.28)]'
-                        : 'bg-[#171222]/90 border-[#C8A253]/28 hover:border-[#F5CE6B]/70'
+                        ? 'bg-[#241C32]/95 border-[#F5CE6B]/85 shadow-[0_0_16px_rgba(245,206,107,0.28)] light:bg-[#FFF8E6] light:border-[#B87C14] light:shadow-[0_4px_14px_rgba(184,124,20,0.20)]'
+                        : 'bg-[#171222]/90 border-[#C8A253]/28 hover:border-[#F5CE6B]/70 light:bg-[#FCF8F0]/94 light:border-[#C2A46D]/65 light:hover:border-[#8F6014] light:shadow-[0_4px_12px_rgba(68,48,20,0.09)]'
                   }`}
                   title={`Haz clic para inspeccionar el Reino de ${def.name} en pantalla completa`}
                 >
@@ -169,31 +171,40 @@ export function OpponentRealmsStrip({
                   <div className="flex items-center justify-between gap-1.5 px-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {def.portraitUrl && (
-                        <img
+                        <SmoothImage
                           src={def.portraitUrl}
                           alt={def.name}
-                          referrerPolicy="no-referrer"
-                          className="w-5 h-5 rounded object-cover border border-[#C8A253]/50 shrink-0"
+                          className="w-5 h-5 rounded object-cover border border-[#C8A253]/50 light:border-[#B89047]/65 shrink-0 bg-[#0D0A14]"
                         />
                       )}
-                      <span className="font-display text-[11px] font-bold text-[#FAF2E1] truncate">
+                      <span className="font-display text-[11px] font-bold text-[#FAF2E1] light:text-[#22182C] leading-tight">
                         {def.name}
                       </span>
-                      {opp.isAi && <Bot className="w-3 h-3 text-[#A78BFA] shrink-0" />}
+                      {opp.isAi && <Bot className="w-3 h-3 text-[#A78BFA] light:text-violet-700 shrink-0" />}
+                      {hasFateToken && (
+                        <span
+                          data-testid={`fate-token-badge-${opp.playerIndex}`}
+                          title="Ficha de Destino: protegido contra Destino hasta que otro jugador lo reciba."
+                          className="inline-flex items-center gap-0.5 px-1 py-px rounded bg-[#2B1D42] light:bg-violet-100 border border-[#C084FC]/75 light:border-violet-400 text-[#E9D5FF] light:text-violet-900 text-[8.5px] font-bold shrink-0"
+                        >
+                          <Shield className="w-2.5 h-2.5" />
+                          Destino
+                        </span>
+                      )}
                       {isActiveTurn && (
-                        <span className="w-2 h-2 rounded-full bg-[#6EE7B7] animate-pulse shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-[#6EE7B7] light:bg-emerald-600 animate-pulse shrink-0" />
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 text-[10px] tabular-nums">
-                      <span className="inline-flex items-center gap-0.5 font-bold text-[#F3CA68]">
+                    <div className="flex items-center gap-1.5 shrink-0 text-[10px] tabular-nums">
+                      <span className="inline-flex items-center gap-0.5 font-bold text-[#F3CA68] light:text-[#875307]">
                         <PowerCauldronIcon className="w-3 h-3" />
                         {opp.power}
                       </span>
-                      <span className="text-[#BEB3C7]">{opp.hand.length}🃏</span>
-                      <span className="px-1 py-px rounded bg-black/45 border border-white/10 text-[#FDE68A] font-semibold">
+                      <span className="text-[#BEB3C7] light:text-[#5B4C6A] font-medium">{opp.hand.length}🃏</span>
+                      <span className="px-1.5 py-px rounded bg-black/45 light:bg-[#EFE5D1] border border-white/10 light:border-[#C2A46D]/55 text-[#FDE68A] light:text-[#6E4406] font-semibold">
                         {prog.current}/{prog.target}
                       </span>
-                      <Eye className="w-3 h-3 text-[#C8A253] opacity-70 group-hover:opacity-100" />
+                      <Eye className="w-3 h-3 text-[#C8A253] light:text-[#8A5608] opacity-75 group-hover:opacity-100" />
                     </div>
                   </div>
 
@@ -252,11 +263,10 @@ export function OpponentRealmsStrip({
                   {/* INVERTED (180°) OFFICIAL BOARD IMAGE + REAL MOVER */}
                   <div className="relative w-full rounded overflow-hidden border border-[#C8A253]/30 bg-[#120D1A]">
                     {boardUrl ? (
-                      <img
+                      <SmoothImage
                         src={boardUrl}
                         alt={`Tablero invertido de ${def.name}`}
                         loading="lazy"
-                        referrerPolicy="no-referrer"
                         className="w-full h-auto block select-none rotate-180"
                       />
                     ) : (
@@ -281,10 +291,9 @@ export function OpponentRealmsStrip({
                               )}
                               {isMoverHere && !loc.locked && (
                                 moverUrl ? (
-                                  <img
+                                  <SmoothImage
                                     src={moverUrl}
                                     alt={`Ficha de ${def.name}`}
-                                    referrerPolicy="no-referrer"
                                     className={`${
                                       isCrowded ? 'h-6 w-6' : 'h-7 xl:h-8'
                                     } ${

@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Eye, Moon, Pause, Sun, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { BookOpen, Bot, Eye, Moon, Pause, Shield, Sun, Volume2, VolumeX, Wifi } from 'lucide-react';
 import {
   findKronkInPlayer,
   getCruellaCapturedTotal,
@@ -12,6 +12,7 @@ import {
   hasHenWenInPlay,
   isKuzcoInRealm,
   isMufasaInSuccession,
+  isPlayerProtectedByFateToken,
   getLotsoZeroStrengthHeroesInCaterpillar,
   getOogieHelloPenalty,
   getSyndromeMajorModificationCopies,
@@ -21,6 +22,7 @@ import {
 import { deVillano } from '../game/spanish';
 import { VILLAINS } from '../game/villains';
 import type { GameState } from '../game/types';
+import { SmoothImage } from './SmoothImage';
 import { PowerCauldronIcon, VillainPawn } from './VillainIcons';
 
 interface GameHudProps {
@@ -56,39 +58,48 @@ export function GameHud({
   const viewedDef = VILLAINS[viewedPlayer.villainId];
 
   const isViewingOwn = viewingPlayerIndex === handOwnerIndex;
+  const isLargeTable = game.players.length >= 5;
+  const viewedHasFateToken = isPlayerProtectedByFateToken(game, viewedPlayer.playerIndex);
 
   return (
-    <div className="tabletop-hud relative z-20 w-full bg-[#14101A]/95 border-b border-[#C8A253]/25 px-3 py-1.5 md:px-5">
-      <div className="max-w-[1420px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 md:gap-3">
-        {/* Row 1 (Mobile) / Left (Desktop): Active Villain, Power & Utilities */}
-        <div className="flex items-center justify-between gap-2 md:gap-4 min-w-0">
+    <div className="tabletop-hud relative z-20 w-full bg-[#14101A]/95 light:bg-[#FBF7EE]/92 light:backdrop-blur-md border-b border-[#C8A253]/25 light:border-[#B89047]/40 light:shadow-[0_2px_12px_rgba(68,48,20,0.08)] px-3 py-1.5 md:px-5 transition-colors">
+      <div
+        className={`max-w-[1440px] mx-auto flex flex-col gap-1.5 md:gap-2 ${
+          isLargeTable ? '' : 'lg:flex-row lg:items-center lg:justify-between lg:gap-3'
+        }`}
+      >
+        {/* Top/Left Row: Active Villain, Power & Utilities */}
+        <div
+          className={`flex items-center justify-between gap-2 md:gap-4 min-w-0 ${
+            isLargeTable ? 'w-full' : ''
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             {viewedDef.portraitUrl ? (
-              <img
+              <SmoothImage
                 key={viewedDef.id}
                 src={viewedDef.portraitUrl}
                 alt={viewedDef.name}
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 md:w-9 md:h-9 rounded-md object-contain bg-[#0B0810] border border-[#C8A253]/45 shrink-0"
+                className="w-8 h-8 md:w-9 md:h-9 rounded-md object-contain bg-[#0B0810] border border-[#C8A253]/45 light:border-[#B89047]/60 shrink-0"
               />
             ) : (
               <div
                 key={viewedDef.id}
-                className="w-8 h-8 md:w-9 md:h-9 rounded-md flex items-center justify-center bg-[#0B0810] border border-[#C8A253]/45 shrink-0"
+                className="w-8 h-8 md:w-9 md:h-9 rounded-md flex items-center justify-center bg-[#0B0810] border border-[#C8A253]/45 light:border-[#B89047]/60 shrink-0"
                 aria-label={viewedDef.name}
               >
                 <VillainPawn villainId={viewedDef.id} accent={viewedDef.theme.accent} className="w-5 h-7" />
               </div>
             )}
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] text-[#B8ACBF]">
-                <span className="tabular-nums font-medium text-[#E5D2A5] whitespace-nowrap">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#B8ACBF] light:text-[#584968]">
+                <span className="tabular-nums font-semibold text-[#E5D2A5] light:text-[#875307] whitespace-nowrap">
                   Turno {game.turnNumber}
                 </span>
                 {onlineRoomCode && (
                   <span
                     data-testid="hud-online-badge"
-                    className="inline-flex items-center gap-1 px-1.5 py-px rounded bg-emerald-950/90 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-bold whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-1.5 py-px rounded bg-emerald-950/90 light:bg-emerald-100 border border-emerald-400/50 light:border-emerald-600/40 text-emerald-300 light:text-emerald-800 font-mono text-[10px] font-bold whitespace-nowrap"
                     title={`Partida Online activa — Sala ${onlineRoomCode}`}
                   >
                     <Wifi className="w-2.5 h-2.5" />
@@ -96,11 +107,21 @@ export function GameHud({
                   </span>
                 )}
                 <span aria-hidden="true">·</span>
-                <span className="truncate">
+                <span className="whitespace-nowrap font-medium">
                   {activePlayer.isAi ? `IA: ${activeDef.name}` : activePlayer.name}
                 </span>
+                {viewedHasFateToken && (
+                  <span
+                    data-testid="hud-fate-token-badge"
+                    title="Ficha de Destino: este jugador no puede volver a recibir Destino hasta que otro jugador lo reciba."
+                    className="inline-flex items-center gap-1 px-1.5 py-px rounded bg-[#2B1D42] light:bg-violet-100 border border-[#C084FC]/70 light:border-violet-400 text-[#E9D5FF] light:text-violet-900 text-[10px] font-bold whitespace-nowrap"
+                  >
+                    <Shield className="w-2.5 h-2.5" />
+                    Ficha de Destino
+                  </span>
+                )}
               </div>
-              <div className="font-display text-xs md:text-sm font-bold text-[#FAF3E3] truncate leading-tight">
+              <div className="font-display text-xs md:text-sm font-bold text-[#FAF3E3] light:text-[#22182C] leading-tight whitespace-nowrap">
                 Reino {deVillano(viewedDef.name)}
               </div>
             </div>
@@ -108,17 +129,17 @@ export function GameHud({
 
           <div className="flex items-center gap-2.5 shrink-0">
             <div
-              className="flex items-center gap-1.5 pl-2.5 border-l border-white/10"
+              className="flex items-center gap-1.5 pl-2.5 border-l border-white/10 light:border-[#B89047]/35"
               aria-label={`${isViewingOwn ? 'Tu Poder' : 'Poder rival'}: ${viewedPlayer.power}`}
             >
               <PowerCauldronIcon className="w-5 h-5 md:w-6 md:h-6 shrink-0" />
               <div className="leading-none">
-                <div className="text-[9.5px] uppercase tracking-wider text-[#B6A78C] whitespace-nowrap">
+                <div className="text-[9.5px] uppercase tracking-wider text-[#B6A78C] light:text-[#655570] font-semibold whitespace-nowrap">
                   {isViewingOwn ? 'Poder' : 'Poder rival'}
                 </div>
                 <div
                   data-testid="hud-power"
-                  className="font-display text-base md:text-lg font-bold text-[#F3CA68] tabular-nums"
+                  className="font-display text-base md:text-lg font-bold text-[#F3CA68] light:text-[#875307] tabular-nums"
                 >
                   {viewedPlayer.power}
                 </div>
@@ -722,9 +743,9 @@ export function GameHud({
                   onOpenGuide();
                 }}
                 aria-label="Abrir guía de villano y reglas"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 light:hover:bg-[#FFF6E0] cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5 text-[#D4A64A]" />
+                <BookOpen className="w-3.5 h-3.5 text-[#D4A64A] light:text-[#8A5608]" />
               </button>
               <button
                 type="button"
@@ -736,9 +757,9 @@ export function GameHud({
                 }}
                 aria-label={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
                 title={theme === 'light' ? 'Tema oscuro' : 'Tema claro'}
-                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 light:hover:bg-[#FFF6E0] cursor-pointer"
               >
-                {theme === 'light' ? <Moon className="w-3.5 h-3.5 text-[#6B4C9A]" /> : <Sun className="w-3.5 h-3.5 text-[#F5CE6B]" />}
+                {theme === 'light' ? <Moon className="w-3.5 h-3.5 text-[#5B3D8A]" /> : <Sun className="w-3.5 h-3.5 text-[#F5CE6B]" />}
               </button>
               <button
                 type="button"
@@ -749,7 +770,7 @@ export function GameHud({
                 }}
                 aria-label={muted ? 'Activar audio' : 'Silenciar audio'}
                 title={muted ? 'Activar audio (M)' : 'Silenciar audio (M)'}
-                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 light:hover:bg-[#FFF6E0] cursor-pointer"
               >
                 {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
@@ -761,17 +782,77 @@ export function GameHud({
                   onPause();
                 }}
                 aria-label="Pausar partida"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 light:hover:bg-[#FFF6E0] cursor-pointer"
               >
                 <Pause className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {/* Desktop utilities stay on top row in 5-6 player mode so switcher gets its own clean full-width bar */}
+            {isLargeTable && (
+              <div className="hidden lg:flex items-center gap-1.5 shrink-0 pl-2 border-l border-white/10 light:border-[#B89047]/35">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onOpenGuide();
+                  }}
+                  aria-label="Abrir guía de villano y reglas"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 h-8 rounded-md text-xs font-medium text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#D4A64A] light:text-[#8A5608]" />
+                  <span>Guía</span>
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="hud-theme-toggle"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onToggleTheme();
+                  }}
+                  aria-label={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
+                  title={theme === 'light' ? 'Tema oscuro' : 'Tema claro'}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+                >
+                  {theme === 'light' ? <Moon className="w-4 h-4 text-[#5B3D8A]" /> : <Sun className="w-4 h-4 text-[#F5CE6B]" />}
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onToggleMute();
+                  }}
+                  aria-label={muted ? 'Activar audio' : 'Silenciar audio'}
+                  title={muted ? 'Activar audio (M)' : 'Silenciar audio (M)'}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+                >
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onPause();
+                  }}
+                  aria-label="Pausar partida"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+                >
+                  <Pause className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Center: Dynamic 2–4 Player Realm Switcher */}
+        {/* Center / Full-Width Row (5-6P): Dynamic 2–6 Player Realm Switcher */}
         <div
-          className="flex flex-wrap items-center justify-center p-0.5 gap-0.5 rounded-lg bg-[#1E1827] border border-[#C8A253]/25"
+          className={`flex flex-wrap items-center justify-center p-0.5 gap-1 rounded-lg bg-[#1E1827] light:bg-[#EFE6D4] border border-[#C8A253]/25 light:border-[#B89047]/40 ${
+            isLargeTable ? 'w-full' : ''
+          }`}
           role="tablist"
           aria-label="Cambiar vista de Reino"
         >
@@ -780,6 +861,7 @@ export function GameHud({
             const prog = getObjectiveProgress(p);
             const isSelected = viewingPlayerIndex === p.playerIndex;
             const isActiveTurn = game.activePlayerIndex === p.playerIndex;
+            const hasFateToken = isPlayerProtectedByFateToken(game, p.playerIndex);
             const tabLabel =
               p.playerIndex === handOwnerIndex ? `${pDef.name} (Tú)` : pDef.name;
 
@@ -790,16 +872,21 @@ export function GameHud({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => onChangeView(p.playerIndex)}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                title={
+                  hasFateToken
+                    ? `${tabLabel} — Protegido por Ficha de Destino`
+                    : tabLabel
+                }
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#C8A253] text-[#15111B] font-semibold'
-                    : 'text-[#C8BEA9] hover:text-white'
+                    ? 'bg-[#C8A253] text-[#15111B] font-semibold shadow-sm'
+                    : 'text-[#C8BEA9] light:text-[#3A2D49] hover:text-white light:hover:text-[#191024] light:hover:bg-white/60'
                 }`}
               >
                 {isActiveTurn && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      isSelected ? 'bg-[#15111B]' : 'bg-[#6EE7B7]'
+                      isSelected ? 'bg-[#15111B]' : 'bg-[#6EE7B7] light:bg-emerald-600'
                     }`}
                     title="Turno activo"
                   />
@@ -807,11 +894,19 @@ export function GameHud({
                 {!isSelected && p.playerIndex !== handOwnerIndex && (
                   <Eye className="w-3 h-3 opacity-80 shrink-0" />
                 )}
-                <span className="max-w-[165px] truncate">{tabLabel}</span>
+                <span>{tabLabel}</span>
+                {hasFateToken && (
+                  <Shield
+                    className={`w-3 h-3 shrink-0 ${
+                      isSelected ? 'text-[#2B1D42]' : 'text-[#D8B4FE] light:text-violet-700'
+                    }`}
+                    aria-label="Ficha de Destino"
+                  />
+                )}
                 {p.isAi && (
                   <Bot
                     className={`w-3 h-3 shrink-0 ${
-                      isSelected ? 'text-[#15111B]/80' : 'text-[#A78BFA]'
+                      isSelected ? 'text-[#15111B]/80' : 'text-[#A78BFA] light:text-violet-700'
                     }`}
                     aria-label="IA"
                   />
@@ -819,7 +914,7 @@ export function GameHud({
                 {p.playerIndex !== handOwnerIndex && (
                   <span
                     className={`text-[11px] tabular-nums ${
-                      isSelected ? 'text-[#15111B]/85' : 'text-[#9F93AB]'
+                      isSelected ? 'text-[#15111B]/85' : 'text-[#9F93AB] light:text-[#665573]'
                     }`}
                   >
                     {prog.current}/{prog.target}
@@ -830,61 +925,63 @@ export function GameHud({
           })}
         </div>
 
-        {/* Desktop-only Right Utility Buttons */}
-        <div className="hidden lg:flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenGuide();
-            }}
-            aria-label="Abrir guía de villano y reglas"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-md text-xs font-medium text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 hover:border-[#C8A253]/70 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-[#D4A64A]" />
-            <span>Guía</span>
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="hud-theme-toggle"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleTheme();
-            }}
-            aria-label={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
-            title={theme === 'light' ? 'Tema oscuro' : 'Tema claro'}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 hover:border-[#C8A253]/70 hover:text-white transition-colors cursor-pointer"
-          >
-            {theme === 'light' ? <Moon className="w-4 h-4 text-[#6B4C9A]" /> : <Sun className="w-4 h-4 text-[#F5CE6B]" />}
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleMute();
-            }}
-            aria-label={muted ? 'Activar audio' : 'Silenciar audio'}
-            title={muted ? 'Activar audio (M)' : 'Silenciar audio (M)'}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 hover:border-[#C8A253]/70 hover:text-white transition-colors cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onPause();
-            }}
-            aria-label="Pausar partida"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] bg-[#211B2B] border border-[#C8A253]/25 hover:border-[#C8A253]/70 hover:text-white transition-colors cursor-pointer"
-          >
-            <Pause className="w-4 h-4" />
-          </button>
-        </div>
+        {/* Desktop-only Right Utility Buttons (2-4 players) */}
+        {!isLargeTable && (
+          <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenGuide();
+              }}
+              aria-label="Abrir guía de villano y reglas"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-md text-xs font-medium text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#D4A64A] light:text-[#8A5608]" />
+              <span>Guía</span>
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="hud-theme-toggle"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onToggleTheme();
+              }}
+              aria-label={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
+              title={theme === 'light' ? 'Tema oscuro' : 'Tema claro'}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4 text-[#5B3D8A]" /> : <Sun className="w-4 h-4 text-[#F5CE6B]" />}
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onToggleMute();
+              }}
+              aria-label={muted ? 'Activar audio' : 'Silenciar audio'}
+              title={muted ? 'Activar audio (M)' : 'Silenciar audio (M)'}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onPause();
+              }}
+              aria-label="Pausar partida"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-[#E5D8BC] light:text-[#2B1F38] bg-[#211B2B] light:bg-[#FCF8F0] border border-[#C8A253]/25 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:border-[#8F6014] hover:text-white light:hover:text-[#160F1E] light:hover:bg-[#FFF6E0] transition-colors cursor-pointer"
+            >
+              <Pause className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

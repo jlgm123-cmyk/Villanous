@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Shield } from 'lucide-react';
 import {
   canPlayCard,
   getCruellaCapturedTotal,
@@ -12,6 +12,7 @@ import {
   getYzmaTotalFateDeckCards,
   hasBelleInPlay,
   hasHenWenInPlay,
+  isPlayerProtectedByFateToken,
   getLotsoZeroStrengthHeroesInCaterpillar,
   getOogieHelloPenalty,
   getSyndromeMajorModificationCopies,
@@ -22,6 +23,7 @@ import { deVillano, pluralize } from '../game/spanish';
 import { ASSETS, VILLAINS } from '../game/villains';
 import type { CardInstance, GameState, PlayerState } from '../game/types';
 import { VILLAIN_CARD_STYLE, VillainCardView } from './GameCard';
+import { SmoothImage } from './SmoothImage';
 
 interface HandDockProps {
   game: GameState;
@@ -82,11 +84,11 @@ export function HandDock({
   return (
     <section
       aria-label="Mano de cartas y acciones de turno"
-      className="relative z-20 w-full bg-[#14101B]/96 border-t border-[#C8A253]/30 px-3 py-1.5 md:px-4"
+      className="relative z-20 w-full bg-[#14101B]/96 light:bg-[#FBF7EE]/92 light:backdrop-blur-md border-t border-[#C8A253]/30 light:border-[#B89047]/40 light:shadow-[0_-4px_18px_rgba(68,48,20,0.08)] px-3 py-1.5 md:px-4 transition-colors"
     >
       <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
         {/* Left: Physical Stacked Villain & Fate Card Decks + Objective Progress */}
-        <div className="md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 rounded-lg bg-[#1A1524] border border-[#C8A253]/25 p-2.5">
+        <div className="md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 rounded-lg bg-[#1A1524] light:bg-[#F3EBDC]/92 border border-[#C8A253]/25 light:border-[#C2A46D]/60 p-2.5">
           {/* Two Physical Tabletop Deck Card-Backs */}
           <div className="flex items-start justify-center gap-2.5">
             {/* Authentic Villain Deck Card-Back Stack */}
@@ -107,10 +109,9 @@ export function HandDock({
                 }}
               >
                 {villainBackUrl ? (
-                  <img
+                  <SmoothImage
                     src={villainBackUrl}
                     alt={`Reverso del mazo ${deVillano(villainDef.name)}`}
-                    referrerPolicy="no-referrer"
                     className={`w-full h-full object-cover ${
                       humanPlayer.villainDeck.length === 0 ? 'opacity-30 grayscale' : ''
                     }`}
@@ -137,7 +138,7 @@ export function HandDock({
                   {humanPlayer.villainDeck.length}
                 </span>
               </div>
-              <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#E3D1AE] group-hover:text-[#F8DC8E]">
+              <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#E3D1AE] light:text-[#4D3B20] group-hover:text-[#F8DC8E] light:group-hover:text-[#875307]">
                 Mazo
               </span>
             </button>
@@ -164,10 +165,9 @@ export function HandDock({
                 }}
               >
                 {fateBackUrl ? (
-                  <img
+                  <SmoothImage
                     src={fateBackUrl}
                     alt={`Reverso de Destino ${deVillano(villainDef.name)}`}
-                    referrerPolicy="no-referrer"
                     className={`w-full h-full object-cover ${
                       fateDeckTotal === 0 ? 'opacity-30 grayscale' : ''
                     }`}
@@ -193,7 +193,7 @@ export function HandDock({
                   </span>
                 )}
               </div>
-              <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#E3D1AE] group-hover:text-[#F8DC8E]">
+              <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#E3D1AE] light:text-[#4D3B20] group-hover:text-[#F8DC8E] light:group-hover:text-[#875307]">
                 {humanPlayer.villainId === 'yzma' ? '4 Mazos' : 'Destino'}
               </span>
             </button>
@@ -218,10 +218,9 @@ export function HandDock({
                           : 'none',
                     }}
                   >
-                    <img
+                    <SmoothImage
                       src={ASSETS.merlinCardBack}
                       alt="Reverso del mazo de Transformaciones de Merlín"
-                      referrerPolicy="no-referrer"
                       className={`w-full h-full object-cover ${
                         merlinCount === 0 ? 'opacity-30 grayscale' : ''
                       }`}
@@ -230,7 +229,7 @@ export function HandDock({
                       {merlinCount}
                     </span>
                   </div>
-                  <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD] group-hover:text-[#DBEAFE]">
+                  <span className="mt-1.5 font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD] light:text-[#1D4ED8] group-hover:text-[#DBEAFE] light:group-hover:text-[#1E3A8A]">
                     Merlín
                   </span>
                 </button>
@@ -239,19 +238,30 @@ export function HandDock({
           </div>
 
           {/* Objective Progress & Discard Summary */}
-          <div className="space-y-1.5 pt-1 border-t border-white/10">
-            <div className="flex items-baseline justify-between gap-2 text-[11px]">
-              <span className="font-display font-semibold text-[#E8D5AE] shrink-0">Progreso</span>
+          <div className="space-y-1.5 pt-1 border-t border-white/10 light:border-[#B89047]/30">
+            <div className="flex flex-col gap-0.5 text-[11px]">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="font-display font-semibold text-[#E8D5AE] light:text-[#3A2B4C] shrink-0">Progreso</span>
+                {isPlayerProtectedByFateToken(game, humanPlayer.playerIndex) && (
+                  <span
+                    title="Tienes la Ficha de Destino: estás protegido contra Destino hasta que otro jugador la reciba."
+                    className="inline-flex items-center gap-0.5 px-1.5 py-px rounded bg-[#2B1D42] light:bg-[#EDE4F8] border border-[#C084FC]/70 light:border-[#8B5CF6]/55 text-[#E9D5FF] light:text-[#5B21B6] text-[9px] font-bold"
+                  >
+                    <Shield className="w-2.5 h-2.5" />
+                    Ficha Destino
+                  </span>
+                )}
+              </div>
               <span
                 data-testid="objective-progress"
                 title={progress.label}
-                className="font-mono text-[10.5px] font-semibold tabular-nums text-right leading-tight truncate"
+                className="font-mono text-[10.5px] font-semibold tabular-nums leading-snug break-words light:!text-[#7E4D06]"
                 style={{ color: villainDef.theme.accentBright }}
               >
                 {progress.label}
               </span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-[#100C16] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#100C16] light:bg-[#DFD2B8] overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -263,10 +273,10 @@ export function HandDock({
             <button
               type="button"
               onClick={onInspectVillainDiscard}
-              className="w-full flex items-center justify-between text-[10.5px] text-[#A89CB4] hover:text-[#FAF0D4] tabular-nums cursor-pointer transition-colors"
+              className="w-full flex items-center justify-between text-[10.5px] text-[#A89CB4] light:text-[#5B4C6A] hover:text-[#FAF0D4] light:hover:text-[#22182C] tabular-nums cursor-pointer transition-colors"
             >
               <span>Descarte</span>
-              <strong className="text-[#EAE0CC]">
+              <strong className="text-[#EAE0CC] light:text-[#22182C]">
                 {pluralize(humanPlayer.villainDiscard.length, 'carta')}
               </strong>
             </button>
@@ -275,22 +285,22 @@ export function HandDock({
                 type="button"
                 data-testid="hand-fortune-btn"
                 onClick={onInspectFortunePile}
-                className="w-full flex items-center justify-between text-[10.5px] text-[#E879F9] hover:text-[#F5D0FE] tabular-nums cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between text-[10.5px] text-[#E879F9] light:text-[#86198F] hover:text-[#F5D0FE] light:hover:text-[#581C87] tabular-nums cursor-pointer transition-colors"
               >
                 <span>Pila de Fortuna</span>
-                <strong className="text-[#F5D0FE]">
+                <strong className="text-[#F5D0FE] light:text-[#701A75]">
                   {pluralize((humanPlayer.fortunePile ?? []).length, 'carta')}
                 </strong>
               </button>
             )}
             {humanPlayer.villainId === 'ratigan' && (
-              <div className="w-full flex items-center justify-between text-[10.5px] text-[#E5C97B]">
+              <div className="w-full flex items-center justify-between text-[10.5px] text-[#E5C97B] light:text-[#6B4208]">
                 <span>Objetivo</span>
                 <strong
                   className={
                     (humanPlayer.ratiganObjective ?? 'superior_mind') === 'the_rat'
-                      ? 'text-[#FCA5A5]'
-                      : 'text-[#F6DC92]'
+                      ? 'text-[#FCA5A5] light:text-[#991B1B]'
+                      : 'text-[#F6DC92] light:text-[#7A4D08]'
                   }
                 >
                   {(humanPlayer.ratiganObjective ?? 'superior_mind') === 'the_rat'
@@ -304,18 +314,18 @@ export function HandDock({
                 type="button"
                 data-testid="hand-succession-btn"
                 onClick={onInspectSuccessionPile}
-                className="w-full flex items-center justify-between text-[10.5px] text-[#F59E42] hover:text-[#FDE6B8] tabular-nums cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between text-[10.5px] text-[#F59E42] light:text-[#9A3412] hover:text-[#FDE6B8] light:hover:text-[#7C2D12] tabular-nums cursor-pointer transition-colors"
               >
                 <span>Sucesión</span>
-                <strong className="text-[#FDE6B8]">
+                <strong className="text-[#FDE6B8] light:text-[#7C2D12]">
                   {getScarSuccessionStrength(humanPlayer)}/15 ({(humanPlayer.successionPile ?? []).length})
                 </strong>
               </button>
             )}
             {humanPlayer.villainId === 'cruella' && (
-              <div className="w-full flex items-center justify-between text-[10.5px] text-[#F2B8BE] tabular-nums">
+              <div className="w-full flex items-center justify-between text-[10.5px] text-[#F2B8BE] light:text-[#9F1239] tabular-nums">
                 <span>Suministro</span>
-                <strong className="text-[#FAF0D4]">
+                <strong className="text-[#FAF0D4] light:text-[#22182C]">
                   {(humanPlayer.puppySupply ?? []).length} fichas · {getCruellaCapturedTotal(humanPlayer)}/99
                 </strong>
               </div>
@@ -324,9 +334,9 @@ export function HandDock({
               const rIdx = getRapunzelLocationIndex(humanPlayer);
               const rName = humanPlayer.locations[rIdx]?.name ?? 'La Torre';
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#FDE68A] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#FDE68A] light:text-[#7A4D08] tabular-nums">
                   <span>Rapunzel</span>
-                  <strong className="text-[#FAF0D4] truncate max-w-[115px]">{rName}</strong>
+                  <strong className="text-[#FAF0D4] light:text-[#22182C] truncate max-w-[115px]">{rName}</strong>
                 </div>
               );
             })()}
@@ -334,9 +344,9 @@ export function HandDock({
               const completed = humanPlayer.locations.filter((l) => l.peteGoal?.completed).length;
               const spent = humanPlayer.powerSpentThisTurn ?? 0;
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#D6C7A1] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#D6C7A1] light:text-[#5B4C6A] tabular-nums">
                   <span>Objetivos</span>
-                  <strong className="text-[#FAF0D4]">
+                  <strong className="text-[#FAF0D4] light:text-[#22182C]">
                     {completed}/4 · Gastado: {spent}
                   </strong>
                 </div>
@@ -347,10 +357,10 @@ export function HandDock({
                 type="button"
                 data-testid="hand-merlin-btn"
                 onClick={onInspectMerlinDeck}
-                className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#93C5FD] hover:text-[#DBEAFE] tabular-nums cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#93C5FD] light:text-[#1D4ED8] hover:text-[#DBEAFE] light:hover:text-[#1E3A8A] tabular-nums cursor-pointer transition-colors"
               >
                 <span>Merlín</span>
-                <strong className="text-[#E0F2FE]">
+                <strong className="text-[#E0F2FE] light:text-[#1E3A8A]">
                   {(humanPlayer.merlinDiscard ?? []).length}/7 vencidas · {(humanPlayer.merlinDeck ?? []).length} mazo
                 </strong>
               </button>
@@ -360,9 +370,9 @@ export function HandDock({
               const removed = Math.max(0, 8 - rem);
               const belleBlocks = hasBelleInPlay(humanPlayer);
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#E6BE78] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#E6BE78] light:text-[#7A4D08] tabular-nums">
                   <span>{belleBlocks ? 'Bella bloquea' : 'Obstáculos'}</span>
-                  <strong className={belleBlocks ? 'text-[#FCD34D]' : 'text-[#FAF0D4]'}>
+                  <strong className={belleBlocks ? 'text-[#FCD34D] light:text-[#9A3412]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     {removed}/8 ({rem} rest.)
                   </strong>
                 </div>
@@ -377,9 +387,9 @@ export function HandDock({
               const stateText =
                 cState === 'power' ? 'Poder activo' : cState === 'cauldron' ? 'Caldero' : 'Sin reclamar';
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#D6C1B8] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#D6C1B8] light:text-[#5B4C6A] tabular-nums">
                   <span>{henWen ? 'Hen Wen bloquea' : stateText}</span>
-                  <strong className={cState === 'power' ? 'text-[#BEF264]' : henWen ? 'text-[#FCD34D]' : 'text-[#FAF0D4]'}>
+                  <strong className={cState === 'power' ? 'text-[#BEF264] light:text-[#3F6212]' : henWen ? 'text-[#FCD34D] light:text-[#9A3412]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     {covered}/4 loc.
                   </strong>
                 </div>
@@ -388,9 +398,9 @@ export function HandDock({
             {humanPlayer.villainId === 'lady_tremaine' && (() => {
               const prog = getObjectiveProgress(humanPlayer);
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#E2E8F0] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#E2E8F0] light:text-[#4E3F5E] tabular-nums">
                   <span>{prog.readyToWin ? '¡Boda lista!' : 'Boda real'}</span>
-                  <strong className={prog.readyToWin ? 'text-[#FDE68A]' : 'text-[#FAF0D4]'}>
+                  <strong className={prog.readyToWin ? 'text-[#FDE68A] light:text-[#7A4D08]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     {prog.current}/4
                   </strong>
                 </div>
@@ -400,9 +410,9 @@ export function HandDock({
               const zeros = getLotsoZeroStrengthHeroesInCaterpillar(humanPlayer).length;
               const isDemo = (humanPlayer.buzzMode ?? 'guardian') === 'demo';
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#F8BBD0] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#F8BBD0] light:text-[#9D174D] tabular-nums">
                   <span>{isDemo ? 'Buzz Demo' : 'Buzz Guardián'}</span>
-                  <strong className={zeros >= 4 ? 'text-[#86EFAC]' : 'text-[#FAF0D4]'}>
+                  <strong className={zeros >= 4 ? 'text-[#86EFAC] light:text-[#166534]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     {zeros}/4 (0 F.)
                   </strong>
                 </div>
@@ -413,9 +423,9 @@ export function HandDock({
               const mods = getSyndromeMajorModificationCopies(humanPlayer).length;
               const heroCount = humanPlayer.locations.reduce((s, l) => s + l.heroes.length, 0);
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#F48C42] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#F48C42] light:text-[#9A3412] tabular-nums">
                   <span className="truncate">{getSyndromeOmnidroidName(stage)}</span>
-                  <strong className={stage === 'destroyed' && heroCount === 0 ? 'text-[#86EFAC]' : 'text-[#FAF0D4]'}>
+                  <strong className={stage === 'destroyed' && heroCount === 0 ? 'text-[#86EFAC] light:text-[#166534]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     Mod:{mods} · H:{heroCount}
                   </strong>
                 </div>
@@ -426,12 +436,12 @@ export function HandDock({
               const jackOut = isOogieJackInPlay(humanPlayer);
               const helloPen = getOogieHelloPenalty(humanPlayer);
               return (
-                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#A3E635] tabular-nums">
+                <div className="w-full flex items-center justify-between gap-1 text-[10.5px] text-[#A3E635] light:text-[#3F6212] tabular-nums">
                   <span className="truncate">
                     {jackOut ? 'Jack Skellington' : 'Santa Atroz'}
                     {helloPen > 0 ? ` (-${helloPen})` : ''}
                   </span>
-                  <strong className={jackOut ? 'text-[#FDE68A]' : 'text-[#FAF0D4]'}>
+                  <strong className={jackOut ? 'text-[#FDE68A] light:text-[#7A4D08]' : 'text-[#FAF0D4] light:text-[#22182C]'}>
                     {jackOut ? 'En juego' : `Imp: ${impostors}/4`}
                   </strong>
                 </div>
@@ -444,13 +454,13 @@ export function HandDock({
         <div
           className={`md:col-span-6 lg:col-span-7 flex flex-col gap-1 rounded-lg transition-all ${
             isSelectingCardToPlay
-              ? 'ring-2 ring-[#F5CE6B] bg-[#241B30]/75 p-1.5 shadow-[0_0_20px_rgba(245,206,107,0.28)]'
+              ? 'ring-2 ring-[#F5CE6B] light:ring-[#B87C14] bg-[#241B30]/75 light:bg-[#FFF5DC]/90 p-1.5 shadow-[0_0_20px_rgba(245,206,107,0.28)]'
               : ''
           }`}
         >
-          <div className="flex items-center justify-between px-0.5 text-[11px] text-[#B8ACBF]">
+          <div className="flex items-center justify-between px-0.5 text-[11px] font-medium text-[#B8ACBF] light:text-[#4E3F5E]">
             <span className="flex items-center gap-2">
-              <span>Tu Mano ({humanPlayer.hand.length}/4)</span>
+              <span className="light:font-semibold light:text-[#2A1E38]">Tu Mano ({humanPlayer.hand.length}/4)</span>
               {isSelectingCardToPlay && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F5CE6B] text-[#140F1A] font-display text-[10px] font-extrabold uppercase tracking-wider animate-pulse">
                   Elige una carta resaltada para jugar
@@ -465,7 +475,7 @@ export function HandDock({
             className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1 items-center justify-items-center"
           >
             {humanPlayer.hand.length === 0 ? (
-              <div className="col-span-2 sm:col-span-4 w-full flex items-center justify-center rounded-lg border border-dashed border-white/12 py-8 text-xs text-[#8D819A]">
+              <div className="col-span-2 sm:col-span-4 w-full flex items-center justify-center rounded-lg border border-dashed border-white/12 light:border-[#B89047]/45 light:bg-[#F4ECDC]/55 py-8 text-xs text-[#8D819A] light:text-[#5B4C6A]">
                 Sin cartas en mano — robarás hasta 4 al finalizar tu turno.
               </div>
             ) : (
@@ -516,15 +526,15 @@ export function HandDock({
         </div>
 
         {/* Right: Primary Turn CTA & Scrollable Chronicle with Villain Avatars */}
-        <div className="md:col-span-3 flex flex-col justify-between gap-2 rounded-lg bg-[#1A1524] border border-[#C8A253]/25 p-2.5">
+        <div className="md:col-span-3 flex flex-col justify-between gap-2 rounded-lg bg-[#1A1524] light:bg-[#F3EBDC]/92 border border-[#C8A253]/25 light:border-[#C2A46D]/60 p-2.5">
           <div className="flex flex-col gap-1.5 min-h-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-display font-semibold uppercase tracking-[0.12em] text-[#E6C87E]">
+              <span className="text-[11px] font-display font-semibold uppercase tracking-[0.12em] text-[#E6C87E] light:text-[#7A4D08]">
                 Crónica
               </span>
               <span
                 data-testid="chronicle-count"
-                className="text-[10px] font-mono text-[#9E92A8] tabular-nums"
+                className="text-[10px] font-mono text-[#9E92A8] light:text-[#665573] tabular-nums"
               >
                 {chronicleEntries.length}
               </span>
@@ -541,12 +551,12 @@ export function HandDock({
                 const accent = actorDef?.theme.accentBright ?? '#E6C57B';
                 const kindTone =
                   entry.kind === 'victory'
-                    ? 'bg-[#2B2012]/90 border-[#F5CE6B]/60'
+                    ? 'bg-[#2B2012]/90 border-[#F5CE6B]/60 light:bg-[#FFF6DE] light:border-[#C8962E]/70'
                     : entry.kind === 'fate'
-                      ? 'bg-[#21182E]/90 border-[#C084FC]/35'
+                      ? 'bg-[#21182E]/90 border-[#C084FC]/35 light:bg-[#F5EFFC] light:border-violet-300'
                       : entry.kind === 'power'
-                        ? 'bg-[#1D1824]/90 border-[#E6BD63]/30'
-                        : 'bg-[#15111E]/90 border-white/10';
+                        ? 'bg-[#1D1824]/90 border-[#E6BD63]/30 light:bg-[#FDF7E8] light:border-[#C8962E]/45'
+                        : 'bg-[#15111E]/90 border-white/10 light:bg-[#FCF9F2] light:border-[#D6C5A3]';
                 return (
                   <li
                     key={entry.id}
@@ -554,11 +564,10 @@ export function HandDock({
                     className={`flex items-start gap-2 rounded-md border px-2 py-1.5 ${kindTone}`}
                   >
                     {avatarUrl ? (
-                      <img
+                      <SmoothImage
                         src={avatarUrl}
                         alt={entry.actorName}
-                        referrerPolicy="no-referrer"
-                        className="w-[26px] h-[26px] rounded-full object-cover shrink-0 mt-0.5 shadow-sm"
+                        className="w-[26px] h-[26px] rounded-full object-cover shrink-0 mt-0.5 shadow-sm bg-[#161121]"
                         style={{ border: `1.5px solid ${accent}` }}
                       />
                     ) : (
@@ -573,16 +582,16 @@ export function HandDock({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5 leading-none mb-0.5">
                         <span
-                          className="text-[10.5px] font-semibold truncate"
+                          className="text-[10.5px] font-bold truncate light:!text-[#7A4D08]"
                           style={{ color: accent }}
                         >
                           {entry.actorName}
                         </span>
-                        <span className="text-[9.5px] font-mono text-[#8E829C] shrink-0 tabular-nums">
+                        <span className="text-[9.5px] font-mono text-[#8E829C] light:text-[#6E5F7D] shrink-0 tabular-nums">
                           T{entry.turn}
                         </span>
                       </div>
-                      <p className="text-[11px] leading-[1.35] text-[#DDD4E4] break-words">
+                      <p className="text-[11px] leading-[1.35] text-[#DDD4E4] light:text-[#2B2036] break-words">
                         {entry.message}
                       </p>
                     </div>
@@ -592,23 +601,25 @@ export function HandDock({
             </ul>
           </div>
 
-          <div className="pt-2 border-t border-white/10">
+          <div className="pt-2 border-t border-white/10 light:border-[#C2A46D]/45">
             {canEndTurn ? (
               <button
                 type="button"
                 onClick={onEndTurn}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-md font-display text-xs font-bold tracking-wider uppercase text-[#140F1A] bg-[#D4A64A] hover:bg-[#ECC46C] transition-colors cursor-pointer shadow-md shadow-black/40"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-md font-display text-xs font-bold tracking-wider uppercase text-[#140F1A] bg-[#D4A64A] hover:bg-[#ECC46C] transition-colors cursor-pointer shadow-md shadow-black/25"
               >
                 Finalizar Turno
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
-              <div className="w-full px-3 py-2.5 rounded-md bg-[#14101B] border border-white/10 text-center text-xs text-[#B6A9C2]">
+              <div className="w-full px-3 py-2.5 rounded-md bg-[#14101B] light:bg-[#FCF8F0] border border-white/10 light:border-[#C8B288] text-center text-xs font-medium text-[#B6A9C2] light:text-[#443554]">
                 {!isMyTurn
                   ? `Esperando a ${VILLAINS[game.players[game.activePlayerIndex].villainId].name}...`
                   : game.pending
                     ? 'Completa la acción activa'
-                    : 'Mueve tu ficha a otra locación'}
+                    : humanPlayer.currentLocation < 0
+                      ? 'Elige tu locación inicial en tu Reino'
+                      : 'Mueve tu ficha a otra locación'}
               </div>
             )}
           </div>

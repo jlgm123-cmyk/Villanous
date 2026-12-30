@@ -164,25 +164,25 @@ export function TitleScreen({
   return (
     <div
       className={`relative min-h-screen w-full overflow-x-hidden flex flex-col justify-between transition-colors duration-200 ${
-        isLight ? 'bg-[#F4EFE4] text-[#1D1528]' : 'bg-[#0F0C14] text-[#F4EFE4]'
+        isLight ? 'bg-[#EAE0CC] text-[#22182C]' : 'bg-[#0F0C14] text-[#F4EFE4]'
       }`}
     >
-      {/* Subtle atmospheric background */}
+      {/* Atmospheric background (Dark Hall vs Sunlit Royal Library) */}
       <div className="fixed inset-0 pointer-events-none select-none overflow-hidden">
         <img
-          src={ASSETS.titleBg}
+          src={isLight ? '/src/assets/images/title_bg_light_1798653999082.jpg' : ASSETS.titleBg}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
-          className={`w-full h-full object-cover object-center ${
-            isLight ? 'opacity-12 saturate-50' : 'opacity-28'
+          className={`w-full h-full object-cover object-center transition-opacity duration-300 ${
+            isLight ? 'opacity-65' : 'opacity-28'
           }`}
         />
         <div
           className="absolute inset-0"
           style={{
             background: isLight
-              ? 'radial-gradient(ellipse at 25% 15%, rgba(255,250,235,0.65) 0%, rgba(244,239,228,0.94) 70%)'
+              ? 'radial-gradient(ellipse at 50% 30%, rgba(252,247,236,0.48) 0%, rgba(244,234,214,0.74) 68%, rgba(226,210,180,0.88) 100%)'
               : 'linear-gradient(105deg, rgba(15,12,20,0.95) 0%, rgba(15,12,20,0.82) 55%, rgba(15,12,20,0.92) 100%)',
           }}
         />
@@ -195,13 +195,25 @@ export function TitleScreen({
             src={ASSETS.logo}
             alt="Disney Villainous"
             data-testid="title-logo"
-            className="h-14 sm:h-16 md:h-20 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)] select-none"
+            className={`h-14 sm:h-16 md:h-20 w-auto object-contain select-none ${
+              isLight
+                ? 'drop-shadow-[0_3px_10px_rgba(62,40,12,0.32)]'
+                : 'drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]'
+            }`}
           />
-          <div className="hidden sm:block pl-2 border-l border-[#C8A253]/35">
-            <div className="font-display text-xs font-bold uppercase tracking-widest text-[#C8962E]">
+          <div
+            className={`hidden sm:block pl-3 border-l ${
+              isLight ? 'border-[#9E7328]/45' : 'border-[#C8A253]/35'
+            }`}
+          >
+            <div
+              className={`font-display text-xs font-bold uppercase tracking-widest ${
+                isLight ? 'text-[#7C4D06]' : 'text-[#C8962E]'
+              }`}
+            >
               Edición Digital · {VILLAIN_LIST.length} Villanos
             </div>
-            <p className={`text-xs ${isLight ? 'text-[#524662]' : 'text-[#BFB4CA]'}`}>
+            <p className={`text-xs font-medium ${isLight ? 'text-[#3F314E]' : 'text-[#BFB4CA]'}`}>
               De 2 a 6 jugadores · Local, vs IA u Online
             </p>
           </div>
@@ -216,11 +228,11 @@ export function TitleScreen({
             title={isLight ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
               isLight
-                ? 'bg-white/90 border-[#C8A253]/50 text-[#261B36] hover:bg-[#FFF9EB]'
+                ? 'bg-[#FCF8F0]/92 backdrop-blur-sm border-[#B89047]/55 text-[#22182C] hover:bg-[#FFF6E0] hover:border-[#8F6014] shadow-sm'
                 : 'bg-[#1D1826]/90 border-[#C8A253]/35 text-[#EFE3C8] hover:border-[#F5CE6B]'
             }`}
           >
-            {isLight ? <Moon className="w-4 h-4 text-[#6B4C9A]" /> : <Sun className="w-4 h-4 text-[#F5CE6B]" />}
+            {isLight ? <Moon className="w-4 h-4 text-[#5B3D8A]" /> : <Sun className="w-4 h-4 text-[#F5CE6B]" />}
             <span>{isLight ? 'Oscuro' : 'Claro'}</span>
           </button>
           <button
@@ -228,11 +240,11 @@ export function TitleScreen({
             onClick={onOpenRules}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
               isLight
-                ? 'bg-white/90 border-[#C8A253]/50 text-[#261B36] hover:bg-[#FFF9EB]'
+                ? 'bg-[#FCF8F0]/92 backdrop-blur-sm border-[#B89047]/55 text-[#22182C] hover:bg-[#FFF6E0] hover:border-[#8F6014] shadow-sm'
                 : 'bg-[#1D1826]/90 border-[#C8A253]/35 text-[#EFE3C8] hover:border-[#F5CE6B]'
             }`}
           >
-            <BookOpen className="w-4 h-4 text-[#D4A64A]" />
+            <BookOpen className={`w-4 h-4 ${isLight ? 'text-[#8A5608]' : 'text-[#D4A64A]'}`} />
             <span>Reglas</span>
           </button>
           <button
@@ -242,7 +254,7 @@ export function TitleScreen({
             title={muted ? 'Activar audio (M)' : 'Silenciar audio (M)'}
             className={`inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors cursor-pointer ${
               isLight
-                ? 'bg-white/90 border-[#C8A253]/50 text-[#261B36] hover:bg-[#FFF9EB]'
+                ? 'bg-[#FCF8F0]/92 backdrop-blur-sm border-[#B89047]/55 text-[#22182C] hover:bg-[#FFF6E0] hover:border-[#8F6014] shadow-sm'
                 : 'bg-[#1D1826]/90 border-[#C8A253]/35 text-[#EFE3C8] hover:border-[#F5CE6B]'
             }`}
           >
@@ -280,15 +292,17 @@ export function TitleScreen({
               type="button"
               data-testid="open-online-lobby-btn"
               onClick={onOpenOnlineLobby}
-              className={`flex flex-col items-start justify-between gap-2 p-3.5 rounded-xl border-2 transition-all cursor-pointer text-left shadow-md ${
+              className={`flex flex-col items-start justify-between gap-2 p-3.5 rounded-xl border transition-all cursor-pointer text-left ${
                 isLight
-                  ? 'bg-white border-[#3B82F6]/45 hover:border-[#2563EB] text-[#1B1328]'
-                  : 'bg-[#1D162B]/95 border-[#6EE7B7]/45 hover:border-[#6EE7B7] text-[#F5EFE2]'
+                  ? 'bg-[#FCF8F0]/94 backdrop-blur-sm border-[#B89047]/60 hover:border-[#247A57] hover:bg-[#FFFDF7] text-[#22182C] shadow-[0_6px_18px_rgba(68,48,20,0.10)]'
+                  : 'bg-[#1D162B]/95 border-2 border-[#6EE7B7]/45 hover:border-[#6EE7B7] text-[#F5EFE2] shadow-md'
               }`}
             >
               <div
                 className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                  isLight ? 'bg-emerald-100 text-emerald-700' : 'bg-emerald-500/20 text-[#6EE7B7]'
+                  isLight
+                    ? 'bg-[#E3F3EC] border border-[#247A57]/25 text-[#1B6A49]'
+                    : 'bg-emerald-500/20 text-[#6EE7B7]'
                 }`}
               >
                 <Globe className="w-4 h-4" />
@@ -297,7 +311,7 @@ export function TitleScreen({
                 <div className="font-display text-sm font-extrabold uppercase tracking-wide leading-tight">
                   Jugar Online
                 </div>
-                <div className={`text-[11px] mt-0.5 ${isLight ? 'text-[#554A66]' : 'text-[#C2B6CF]'}`}>
+                <div className={`text-[11px] mt-0.5 ${isLight ? 'text-[#554663]' : 'text-[#C2B6CF]'}`}>
                   Crear o unirse con código
                 </div>
               </div>
@@ -308,7 +322,7 @@ export function TitleScreen({
           <div
             className={`rounded-xl border p-3.5 space-y-3 ${
               isLight
-                ? 'bg-white/90 border-[#D8C7A4] shadow-sm'
+                ? 'bg-[#FCF8F0]/92 backdrop-blur-md border-[#C8AE7D]/70 shadow-[0_8px_24px_rgba(64,44,16,0.09)]'
                 : 'bg-[#181322]/92 border-[#C8A253]/28'
             }`}
           >
@@ -468,13 +482,13 @@ export function TitleScreen({
           <div
             className={`rounded-xl border p-3.5 space-y-1.5 ${
               isLight
-                ? 'bg-white/90 border-[#D8C7A4] shadow-sm'
+                ? 'bg-[#FCF8F0]/92 backdrop-blur-md border-[#C8AE7D]/70 shadow-[0_8px_24px_rgba(64,44,16,0.09)]'
                 : 'bg-[#181322]/92 border-[#C8A253]/28'
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles className={`w-4 h-4 shrink-0 ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`} />
-              <span className={`font-display text-xs font-bold ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>
+              <Sparkles className={`w-4 h-4 shrink-0 ${isLight ? 'text-[#875307]' : 'text-[#C8962E]'}`} />
+              <span className={`font-display text-xs font-bold ${isLight ? 'text-[#875307]' : 'text-[#C8962E]'}`}>
                 Objetivo de {focusedDef.name} (J{safeFocusedIdx + 1})
               </span>
             </div>
@@ -484,10 +498,10 @@ export function TitleScreen({
             {VILLAIN_WIKI_STRATEGIES[focusedDef.id]?.summaryEs && (
               <div
                 className={`mt-1.5 pt-1.5 border-t text-[11px] leading-snug ${
-                  isLight ? 'border-[#E6D9BE] text-[#3F324F]' : 'border-white/10 text-[#BFB3CB]'
+                  isLight ? 'border-[#DFCFAF] text-[#3F324F]' : 'border-white/10 text-[#BFB3CB]'
                 }`}
               >
-                <span className={`font-semibold ${isLight ? 'text-[#7A4D00]' : 'text-[#C8962E]'}`}>
+                <span className={`font-semibold ${isLight ? 'text-[#875307]' : 'text-[#C8962E]'}`}>
                   Estrategia Wiki:{' '}
                 </span>
                 {VILLAIN_WIKI_STRATEGIES[focusedDef.id].summaryEs}
@@ -500,7 +514,7 @@ export function TitleScreen({
         <div
           className={`lg:col-span-7 xl:col-span-8 rounded-xl border p-3.5 flex flex-col gap-3 ${
             isLight
-              ? 'bg-white/88 border-[#D8C7A4] shadow-sm'
+              ? 'bg-[#FCF8F0]/90 backdrop-blur-md border-[#C8AE7D]/70 shadow-[0_10px_28px_rgba(64,44,16,0.10)]'
               : 'bg-[#181322]/85 border-[#C8A253]/25'
           }`}
         >

@@ -701,6 +701,30 @@ export function VillainPawn({
           <path d="M14 16 L17 14 L20 17 L23 14 L26 16" stroke="#FEF08A" strokeWidth="1.3" strokeLinecap="round" />
         </g>
       )}
+      {villainId === 'torta_evil_twin' && (
+        <g>
+          {/* Torta's Evil Twin's mustachioed crimson birthday cake & candle */}
+          <rect
+            x="11"
+            y="12"
+            width="18"
+            height="11"
+            rx="2.5"
+            fill={`url(#pawn_${villainId})`}
+            stroke="#FDE68A"
+            strokeWidth="1.2"
+          />
+          <rect x="18.6" y="6.5" width="2.8" height="5.5" rx="0.8" fill="#FDE68A" />
+          <path d="M20 3 C21.6 4.8 21.6 6.2 20 7 C18.4 6.2 18.4 4.8 20 3 Z" fill="#FACC15" />
+          <path
+            d="M14.5 19.2 Q17.2 17.6 20 19.4 Q22.8 17.6 25.5 19.2"
+            fill="none"
+            stroke="#FDE68A"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
     </svg>
   );
 }

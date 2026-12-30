@@ -240,19 +240,100 @@ export function onPhVillainMove(
   const player = state.players[playerIndex];
   if (player.villainId !== 'prince_hans') return state;
   const loc = player.locations[toLocIdx];
-  const olaf = loc.heroes.find((h) => h.defId === 'ph_f_olaf');
+  const olaf = loc?.heroes.find((h) => h.defId === 'ph_f_olaf');
   if (!olaf) return state;
 
   // Olaf: remove 1 Frozen Ring from this location, then move Olaf to another location
   const ringsHere = getPhRingsAtLocation(player, toLocIdx);
+  const otherLocs = player.locations
+    .map((l, li) => ({ l, li }))
+    .filter(({ l, li }) => li !== toLocIdx && !l.locked);
+
+  // Human player chooses which Frozen Ring to remove (if >1) and where to move Olaf
+  if (!player.isAi && (ringsHere.length > 1 || otherLocs.length > 1)) {
+    if (ringsHere.length > 1) {
+      const actionLabel = (actionId: string) => {
+        const slot = loc.actions.find((a) => a.id === actionId);
+        return slot ? `${slot.type.replace(/_/g, ' ')} (${slot.position === 'top' ? 'arriba' : 'abajo'})` : actionId;
+      };
+      return {
+        ...state,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: playerIndex,
+          title: `Olaf en ${loc.name} — Retirar Anillo Helado`,
+          subtitle: 'Al moverte a la locación de Olaf, elige qué Anillo Helado retirar de esta locación.',
+          cardName: olaf.name,
+          cardDefId: olaf.defId,
+          options: ringsHere.map((r) => ({
+            id: r.actionId,
+            label: `Retirar Anillo de ${actionLabel(r.actionId)}`,
+            sublabel: loc.name,
+          })),
+          handlerKey: 'ph_olaf_pick_ring',
+          context: { playerIndex, fromLocIdx: toLocIdx, olafUid: olaf.uid },
+          resumePending: state.pending ?? null,
+        }),
+      };
+    }
+
+    // 0 or 1 ring here: remove the single ring if present, then let human pick destination for Olaf
+    let nextP = player;
+    let ringRemoved = false;
+    if (ringsHere.length === 1) {
+      const rem = ringsHere[0];
+      nextP = {
+        ...player,
+        phFrozenRings: (player.phFrozenRings ?? []).filter(
+          (r) => !(r.locationIndex === rem.locationIndex && r.actionId === rem.actionId)
+        ),
+      };
+      ringRemoved = true;
+    }
+    const prepState = ringRemoved ? nvReplacePlayer(state, playerIndex, nextP) : state;
+    if (otherLocs.length > 0) {
+      return {
+        ...prepState,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: playerIndex,
+          title: 'Olaf — Elegir nueva locación',
+          subtitle: ringRemoved
+            ? `Olaf retiró 1 Anillo Helado de ${loc.name}. Elige a qué otra locación mover a Olaf.`
+            : `No había Anillos Helados en ${loc.name}. Elige a qué otra locación mover a Olaf.`,
+          cardName: olaf.name,
+          cardDefId: olaf.defId,
+          options: otherLocs.map(({ l, li }) => ({
+            id: String(li),
+            label: l.name,
+            sublabel: `${pluralize(getPhRingsAtLocation(nextP, li).length, 'Anillo Helado', 'Anillos Helados')}`,
+          })),
+          handlerKey: 'ph_olaf_move_loc',
+          context: { playerIndex, fromLocIdx: toLocIdx, olafUid: olaf.uid, ringRemoved },
+          resumePending: state.pending ?? null,
+        }),
+      };
+    }
+    return ringRemoved
+      ? nvLog(prepState, playerIndex, `Olaf retira 1 Anillo Helado de ${loc.name}.`, 'fate')
+      : state;
+  }
+
+  // AI (or only 1 choice available): remove 1 ring if present and move Olaf to a useful location
   let nextRings = [...(player.phFrozenRings ?? [])];
-  if (ringsHere.length > 0) {
+  const hadRing = ringsHere.length > 0;
+  if (hadRing) {
     const rem = ringsHere[0];
     nextRings = nextRings.filter(
       (r) => !(r.locationIndex === rem.locationIndex && r.actionId === rem.actionId)
     );
   }
-  const destIdx = (toLocIdx + 1) % player.locations.length;
+  const destIdx =
+    otherLocs.length > 0
+      ? [...otherLocs].sort(
+          (a, b) => getPhRingsAtLocation(player, a.li).length - getPhRingsAtLocation(player, b.li).length
+        )[0].li
+      : (toLocIdx + 1) % player.locations.length;
   let nextP = nvUpdateLocation({ ...player, phFrozenRings: nextRings }, toLocIdx, (l) => ({
     ...l,
     heroes: l.heroes.filter((h) => h.uid !== olaf.uid),
@@ -264,7 +345,9 @@ export function onPhVillainMove(
   return nvLog(
     nvReplacePlayer(state, playerIndex, nextP),
     playerIndex,
-    `Olaf retira 1 Anillo Helado de ${loc.name} y se mueve a ${nextP.locations[destIdx].name}.`,
+    hadRing
+      ? `Olaf retira 1 Anillo Helado de ${loc.name} y se mueve a ${nextP.locations[destIdx].name}.`
+      : `Olaf se mueve de ${loc.name} a ${nextP.locations[destIdx].name}.`,
     'fate'
   );
 }
@@ -944,6 +1027,67 @@ export function resolvePhChoice(
         nvReplacePlayer(base, targetIndex, nextP),
         actorIndex,
         `Sven movió a ${hero.name} a ${nextP.locations[toIdx].name}.`,
+        'fate'
+      );
+    }
+    case 'ph_olaf_pick_ring': {
+      const fromLocIdx = Number(context.fromLocIdx ?? player.currentLocation);
+      const olafUid = String(context.olafUid ?? '');
+      const loc = player.locations[fromLocIdx];
+      if (!loc) return base;
+      const nextRings = (player.phFrozenRings ?? []).filter(
+        (r) => !(r.locationIndex === fromLocIdx && r.actionId === optionId)
+      );
+      const nextP: PlayerState = { ...player, phFrozenRings: nextRings };
+      const afterRing = nvReplacePlayer(base, playerIndex, nextP);
+      const otherLocs = nextP.locations
+        .map((l, li) => ({ l, li }))
+        .filter(({ l, li }) => li !== fromLocIdx && !l.locked);
+      if (otherLocs.length === 0) {
+        return nvLog(afterRing, playerIndex, `Olaf retira 1 Anillo Helado de ${loc.name}.`, 'fate');
+      }
+      return {
+        ...afterRing,
+        pending: nvMakeChoice({
+          villainId: 'prince_hans',
+          actorPlayerIndex: playerIndex,
+          title: 'Olaf — Elegir nueva locación',
+          subtitle: `Olaf retiró 1 Anillo Helado de ${loc.name}. Elige a qué otra locación mover a Olaf.`,
+          cardName: 'Olaf',
+          cardDefId: 'ph_f_olaf',
+          options: otherLocs.map(({ l, li }) => ({
+            id: String(li),
+            label: l.name,
+            sublabel: `${pluralize(getPhRingsAtLocation(nextP, li).length, 'Anillo Helado', 'Anillos Helados')}`,
+          })),
+          handlerKey: 'ph_olaf_move_loc',
+          context: { playerIndex, fromLocIdx, olafUid, ringRemoved: true },
+        }),
+      };
+    }
+    case 'ph_olaf_move_loc': {
+      const fromLocIdx = Number(context.fromLocIdx ?? player.currentLocation);
+      const olafUid = String(context.olafUid ?? '');
+      const ringRemoved = Boolean(context.ringRemoved);
+      const destIdx = Number(optionId);
+      const fromLoc = player.locations[fromLocIdx];
+      const destLoc = player.locations[destIdx];
+      const olaf = fromLoc?.heroes.find((h) => h.uid === olafUid || h.defId === 'ph_f_olaf');
+      if (!fromLoc || !destLoc || !olaf || destIdx === fromLocIdx) return base;
+      let nextP = nvUpdateLocation(player, fromLocIdx, (l) => ({
+        ...l,
+        heroes: l.heroes.filter((h) => h.uid !== olaf.uid),
+      }));
+      nextP = nvUpdateLocation(nextP, destIdx, (l) => ({
+        ...l,
+        heroes: [...l.heroes, olaf],
+      }));
+      return nvLog(
+        nvReplacePlayer(base, playerIndex, nextP),
+        playerIndex,
+        ringRemoved
+          ? `Olaf retira 1 Anillo Helado de ${fromLoc.name} y se mueve a ${destLoc.name}.`
+          : `Olaf se mueve de ${fromLoc.name} a ${destLoc.name}.`,
         'fate'
       );
     }

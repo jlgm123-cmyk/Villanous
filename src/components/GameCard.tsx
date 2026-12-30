@@ -448,6 +448,16 @@ export const VILLAIN_CARD_STYLE: Record<
     boardFrame: '#361952',
     boardTrim: '#C084FC',
   },
+  torta_evil_twin: {
+    frameBg: '#7C1922',
+    frameBorder: '#F5C451',
+    ribbonBg: '#3D0C12',
+    typeBg: '#29070B',
+    glow: 'rgba(245, 196, 81, 0.54)',
+    accentText: '#FDE68A',
+    boardFrame: '#4D1016',
+    boardTrim: '#E5B24C',
+  },
 };
 
 const VILLAIN_TYPE_LABELS: Record<CardInstance['type'], string> = {
@@ -1347,7 +1357,7 @@ export function FateCardView({
                   +{storedPower} Poder
                 </div>
               )}
-              {strengthChanged && strength !== undefined && (
+              {strengthChanged && strength !== undefined && card.defId !== 'tet_f_torta_bebe' && (
                 <div className="pointer-events-none absolute top-1 left-1 z-20 px-1.5 py-0.5 rounded bg-[#1F160A]/94 border border-[#F5CE6B] text-[#FCE39A] text-[9.5px] font-bold tabular-nums shadow">
                   Fuerza {strength}
                 </div>

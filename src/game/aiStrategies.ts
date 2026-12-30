@@ -342,6 +342,22 @@ export const VILLAIN_WIKI_STRATEGIES: Record<VillainId, VillainWikiStrategy> = {
     fateBias: 0.85,
     summaryEs: 'Excava el mazo de Destino con Crustáceo con el Poder de la Creación para sacar el Corazón de Te Fiti y reúne ambos tesoros en la Guarida.',
   },
+  torta_evil_twin: {
+    preferredLocs: [0, 3], // Laura's Room <-> Lair
+    mustPlayDefIds: [
+      'tet_robot_cake',
+      'tet_strawberry_robot_cake',
+      'tet_baby_robot_waffle',
+      'tet_mass_production',
+      'tet_force_field',
+      'tet_its_a_trap',
+    ],
+    holdDefIds: ['tet_its_a_trap', 'tet_artificial_bridge', 'tet_no_one_will_notice'],
+    discardableDefIds: ['tet_torta_bebe_cries'],
+    aggressiveDeckCycle: true,
+    fateBias: 0.75,
+    summaryEs: 'Despliega Robots potenciados, usa Mass Production y Force Field para vencer 3 Héroes Dulces y reúne 3 Aliados Robot en Laura\'s Room.',
+  },
 };
 
 export function getDifficultyProfile(diff: AiDifficulty): AiDifficultyProfile {

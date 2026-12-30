@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Eye, Lock, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { Check, Eye, Lock, Shield, ShieldAlert, Sparkles, X } from 'lucide-react';
 import {
   canBrewPoison,
   canMoveAllyCard,
@@ -24,7 +24,10 @@ import {
   getObjectiveProgress,
   getRapunzelLocationIndex,
   getScarSuccessionStrength,
+  getTetRobotsInLaurasRoom,
+  getTetSweetHeroesVanquished,
   getUrsulaLockLocationIndex,
+  hasTetTortaInPlay,
   hasAliceBlockingMove,
   hasAnitaRogerAtLocation,
   hasArielBlockingMove,
@@ -48,6 +51,7 @@ import {
   hasTipoOrChacaInRealm,
   isKuzcoInRealm,
   isMufasaInSuccession,
+  isPlayerProtectedByFateToken,
   isRuleNewOrleansInFortunePile,
   getLotsoBuzzLocationIndex,
   getLotsoZeroStrengthHeroesInCaterpillar,
@@ -76,6 +80,7 @@ import type {
   VillainId,
 } from '../game/types';
 import { PuppyTokenTile } from './PuppyToken';
+import { SmoothImage } from './SmoothImage';
 import { ActionIcon, VillainPawn } from './VillainIcons';
 import {
   FateCardView,
@@ -86,7 +91,7 @@ import {
 
 const OFFICIAL_BOARD_LAYOUT: Record<
   string,
-  { topY: string; bottomY: string; frameClass: string; moverTop: string }
+  { topY: string; bottomY: string; frameClass: string; moverTop: string; gridClass?: string }
 > = {
   prince_john: {
     topY: '19.8%',
@@ -262,6 +267,13 @@ const OFFICIAL_BOARD_LAYOUT: Record<
     frameClass: 'top-[7.4%] bottom-[21.6%]',
     moverTop: '43.5%',
   },
+  torta_evil_twin: {
+    topY: '18.2%',
+    bottomY: '75.5%',
+    frameClass: 'top-[7.2%] bottom-[16.2%]',
+    moverTop: '46.5%',
+    gridClass: 'left-[14.8%] right-[2.2%]',
+  },
 };
 
 export interface BoardSelectionConfig {
@@ -312,7 +324,13 @@ function ReliableBoardImage({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
+  const checkLoaded = useCallback((el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       setLoaded(true);
@@ -338,13 +356,16 @@ function ReliableBoardImage({
         </div>
       )}
       <img
-        ref={imgRef}
+        ref={(el) => {
+          imgRef.current = el;
+          checkLoaded(el);
+        }}
         src={src}
         alt={alt}
         referrerPolicy="no-referrer"
         decoding="async"
         onLoad={() => setLoaded(true)}
-        className={`w-full h-auto block rounded-lg select-none transition-opacity duration-150 ${
+        className={`w-full h-auto block rounded-lg select-none transition-opacity duration-200 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -473,11 +494,17 @@ export function RealmBoard({
   const floraActive = hasFloraRevealingHand(player);
   const dragonShieldCount = player.dragonFormFateBonusCount ?? 0;
   const canStayHere =
-    isMovePhase && Boolean(player.canStayAtCurrentLocationThisTurn) && player.currentLocation >= 0;
+    isMovePhase &&
+    Boolean(player.canStayAtCurrentLocationThisTurn || player.tmCanStayThisTurn) &&
+    player.currentLocation >= 0;
   const sirHissActiveHere =
-    isActionsPhase && canUseSirHissCoveredAction(player, player.currentLocation);
+    isActionsPhase &&
+    player.currentLocation >= 0 &&
+    canUseSirHissCoveredAction(player, player.currentLocation);
   const whateverItTakesHere =
-    isActionsPhase && canUseCruellaWhateverItTakes(player, player.currentLocation);
+    isActionsPhase &&
+    player.currentLocation >= 0 &&
+    canUseCruellaWhateverItTakes(player, player.currentLocation);
 
   const [inspectedPeteGoalIdx, setInspectedPeteGoalIdx] = useState<number | null>(null);
 
@@ -513,10 +540,9 @@ export function RealmBoard({
             isInteractiveOwner ? 'Tu ficha está aquí' : `Ficha ${deVillano(villainDef.name)}`
           }
         >
-          <img
+          <SmoothImage
             src={officialMoverUrl}
             alt={`Ficha ${deVillano(villainDef.name)}`}
-            referrerPolicy="no-referrer"
             className="w-full h-full object-cover scale-[1.34]"
           />
         </div>
@@ -552,15 +578,17 @@ export function RealmBoard({
     blocked: boolean,
     used: boolean,
     viaSirHiss: boolean,
+    viaHansAdjacent: boolean,
     isCurrentLoc: boolean,
     posStyle: { left: string; top: string }
   ) => {
     const meta = ACTION_META[slot.type];
     const usability = isActionUsableNow(player, slot);
     const effectiveBlocked = blocked && !viaSirHiss;
-    const clickable = isActionsPhase && isCurrentLoc && !effectiveBlocked && !used && usability.usable;
+    const activeLocScope = isCurrentLoc || viaHansAdjacent;
+    const clickable = isActionsPhase && activeLocScope && !effectiveBlocked && !used && usability.usable;
     const dimmedUnavailable =
-      isActionsPhase && isCurrentLoc && !effectiveBlocked && !used && !usability.usable;
+      isActionsPhase && activeLocScope && !effectiveBlocked && !used && !usability.usable;
     const caption =
       slot.type === 'gain_power' ? `+${slot.amount ?? 1} Poder` : meta.shortLabel;
     // Place labels ABOVE each medallion so top labels stay clear of the mover pawn and bottom labels never overlap printed location titles
@@ -578,11 +606,13 @@ export function RealmBoard({
             ? `${meta.label} — Cubierta por Héroe`
             : viaSirHiss
               ? `${meta.label} — Disponible ${player.villainId === 'cruella' ? 'por Cueste lo que Cueste' : 'gracias a Sir Hiss'}`
-              : used
-                ? `${meta.label} — Ya realizada este turno`
-                : !usability.usable && isCurrentLoc
-                  ? `${meta.label} — ${usability.hint}`
-                  : `${meta.label}: ${meta.description}`
+              : viaHansAdjacent
+                ? `${meta.label} — Disponible por Tan Desesperada por Amor (locación adyacente)`
+                : used
+                  ? `${meta.label} — Ya realizada este turno`
+                  : !usability.usable && activeLocScope
+                    ? `${meta.label} — ${usability.hint}`
+                    : `${meta.label}: ${meta.description}`
         }
         aria-label={`${meta.label}${slot.amount ? ` +${slot.amount}` : ''}${
           effectiveBlocked
@@ -593,15 +623,19 @@ export function RealmBoard({
                 ? player.villainId === 'cruella'
                   ? ' (vía Cueste lo que Cueste)'
                   : ' (vía Sir Hiss)'
-                : dimmedUnavailable && usability.hint
-                  ? ` (${usability.hint})`
-                  : ''
+                : viaHansAdjacent
+                  ? ' (locación adyacente — Tan Desesperada por Amor)'
+                  : dimmedUnavailable && usability.hint
+                    ? ` (${usability.hint})`
+                    : ''
         }`}
         className={`group absolute -translate-x-1/2 -translate-y-1/2 w-[25.5%] aspect-square rounded-full flex items-center justify-center transition-all duration-150 ${
           clickable
             ? viaSirHiss
               ? 'cursor-pointer bg-[#0F2E24]/35 border-[2.5px] border-[#6EE7B7] shadow-[0_0_16px_rgba(110,231,183,0.85)] hover:scale-105 animate-action-ring z-40'
-              : 'cursor-pointer bg-[#F5CE6B]/18 border-[2.5px] border-[#FCE293] shadow-[0_0_16px_rgba(245,206,107,0.8)] hover:scale-105 animate-action-ring z-25'
+              : viaHansAdjacent
+                ? 'cursor-pointer bg-[#0B2A4A]/45 border-[2.5px] border-[#7DD3FC] shadow-[0_0_16px_rgba(125,211,252,0.85)] hover:scale-105 animate-action-ring z-40'
+                : 'cursor-pointer bg-[#F5CE6B]/18 border-[2.5px] border-[#FCE293] shadow-[0_0_16px_rgba(245,206,107,0.8)] hover:scale-105 animate-action-ring z-25'
             : used
               ? 'cursor-default bg-[#0D281D]/82 border-2 border-[#4ADE80] text-[#86EFAC] z-20'
               : effectiveBlocked
@@ -617,12 +651,16 @@ export function RealmBoard({
             className={`pointer-events-none absolute ${labelPosClass} left-1/2 -translate-x-1/2 z-30 px-1.5 py-[1px] rounded text-[8.5px] lg:text-[9.5px] font-bold leading-tight shadow-md whitespace-nowrap ${
               viaSirHiss
                 ? 'bg-[#34D399] text-[#072017]'
-                : 'bg-[#E5B84B] text-[#140E18]'
+                : viaHansAdjacent
+                  ? 'bg-[#7DD3FC] text-[#082036]'
+                  : 'bg-[#E5B84B] text-[#140E18]'
             }`}
           >
             {viaSirHiss
               ? `${player.villainId === 'cruella' ? 'Cueste' : 'Sir Hiss'}: ${caption}`
-              : caption}
+              : viaHansAdjacent
+                ? `Adyacente: ${caption}`
+                : caption}
           </span>
         )}
       </button>
@@ -635,12 +673,14 @@ export function RealmBoard({
     blocked: boolean,
     used: boolean,
     viaSirHiss: boolean,
+    viaHansAdjacent: boolean,
     isCurrentLoc: boolean
   ) => {
     const meta = ACTION_META[slot.type];
     const usability = isActionUsableNow(player, slot);
     const effectiveBlocked = blocked && !viaSirHiss;
-    const clickable = isActionsPhase && isCurrentLoc && !effectiveBlocked && !used && usability.usable;
+    const activeLocScope = isCurrentLoc || viaHansAdjacent;
+    const clickable = isActionsPhase && activeLocScope && !effectiveBlocked && !used && usability.usable;
     const caption =
       slot.type === 'gain_power' ? `+${slot.amount ?? 1} Poder` : meta.shortLabel;
 
@@ -655,14 +695,22 @@ export function RealmBoard({
             ? `${meta.label} — Cubierta por Héroe`
             : viaSirHiss
               ? `${meta.label} — Disponible ${player.villainId === 'cruella' ? 'por Cueste lo que Cueste' : 'gracias a Sir Hiss'}`
-              : used
-                ? `${meta.label} — Ya realizada este turno`
-                : !usability.usable && isCurrentLoc
-                  ? `${meta.label} — ${usability.hint}`
-                  : `${meta.label}: ${meta.description}`
+              : viaHansAdjacent
+                ? `${meta.label} — Disponible por Tan Desesperada por Amor (locación adyacente)`
+                : used
+                  ? `${meta.label} — Ya realizada este turno`
+                  : !usability.usable && activeLocScope
+                    ? `${meta.label} — ${usability.hint}`
+                    : `${meta.label}: ${meta.description}`
         }
         aria-label={`${meta.label}${slot.amount ? ` +${slot.amount}` : ''}${
-          effectiveBlocked ? ' (bloqueada por Héroe)' : used ? ' (usada)' : ''
+          effectiveBlocked
+            ? ' (bloqueada por Héroe)'
+            : used
+              ? ' (usada)'
+              : viaHansAdjacent
+                ? ' (locación adyacente)'
+                : ''
         }`}
         className={`group flex flex-col items-center gap-0.5 select-none transition-transform duration-150 ${
           clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default'
@@ -677,8 +725,10 @@ export function RealmBoard({
                 : clickable
                   ? viaSirHiss
                     ? 'bg-[#112A22]/95 border-2 border-[#6EE7B7] text-[#D1FAE5] shadow-[0_0_14px_rgba(110,231,183,0.65)] animate-action-ring'
-                    : 'bg-[#21182C]/95 border-2 border-[#F5CE6B] text-[#FFF1C2] shadow-[0_0_14px_rgba(245,206,107,0.55)] animate-action-ring'
-                  : isCurrentLoc && isActionsPhase
+                    : viaHansAdjacent
+                      ? 'bg-[#0B2A4A]/95 border-2 border-[#7DD3FC] text-[#E0F2FE] shadow-[0_0_14px_rgba(125,211,252,0.7)] animate-action-ring'
+                      : 'bg-[#21182C]/95 border-2 border-[#F5CE6B] text-[#FFF1C2] shadow-[0_0_14px_rgba(245,206,107,0.55)] animate-action-ring'
+                  : activeLocScope && isActionsPhase
                     ? 'bg-[#191422]/88 border-2 border-[#7E738A]/70 text-[#9D92AA] shadow-md'
                     : 'bg-[#16111E]/90 border-2 border-[#D4AF5A]/80 text-[#F4E3BC] shadow-[0_3px_10px_rgba(0,0,0,0.75)]'
           }`}
@@ -703,11 +753,13 @@ export function RealmBoard({
                 : clickable
                   ? viaSirHiss
                     ? 'bg-[#34D399] text-[#072017]'
-                    : 'bg-[#D9A73D] text-[#140E18]'
+                    : viaHansAdjacent
+                      ? 'bg-[#7DD3FC] text-[#082036]'
+                      : 'bg-[#D9A73D] text-[#140E18]'
                   : 'bg-[#120E19]/88 text-[#EFE3C8]'
           }`}
         >
-          {effectiveBlocked ? 'Cubierta' : used ? 'Hecha' : caption}
+          {effectiveBlocked ? 'Cubierta' : used ? 'Hecha' : viaHansAdjacent ? `Ady: ${caption}` : caption}
         </span>
       </button>
     );
@@ -737,9 +789,9 @@ export function RealmBoard({
 
     return (
       <div
-        className={`relative flex-1 min-h-[70px] px-2 py-2 bg-[#14101B]/95 border-t-2 flex flex-col gap-1.5 ${
+        className={`relative flex-1 min-h-[70px] px-2 py-2 bg-[#14101B]/95 light:bg-[#F7F0E1]/94 border-t-2 flex flex-col gap-1.5 ${
           isOfficialDesktop
-            ? 'rounded-b-md border-x border-b border-white/10'
+            ? 'rounded-b-md border-x border-b border-white/10 light:border-[#B89047]/40'
             : `rounded-b-lg xl:rounded-none ${idx === 3 ? 'xl:rounded-br-lg' : ''}`
         }`}
         style={{ borderTopColor: `${cardStyle.boardTrim}55` }}
@@ -865,7 +917,7 @@ export function RealmBoard({
         })()}
 
         {domainCardsCount === 0 ? (
-          <div className="flex-1 flex items-center justify-center rounded border border-dashed border-white/10 py-2 px-2 text-[10.5px] text-[#7D728A] text-center">
+          <div className="flex-1 flex items-center justify-center rounded border border-dashed border-white/10 light:border-[#B89047]/45 py-2 px-2 text-[10.5px] font-medium text-[#7D728A] light:text-[#6B5A42] text-center">
             {loc.locked ? 'Bloqueada por candado' : 'Aliados y Objetos'}
           </div>
         ) : (
@@ -878,33 +930,46 @@ export function RealmBoard({
                 : 'flex flex-col gap-1.5'
             }
           >
-            {loc.curses.map((curse: CardInstance) => (
-              <div
-                key={curse.uid}
-                className={
-                  usesOfficialCards && domainCardsCount === 1
-                    ? 'relative w-full max-w-[76px]'
-                    : 'relative w-full'
-                }
-              >
-                <VillainCardView
-                  card={curse}
-                  villainId={player.villainId}
-                  size="board"
-                  onClick={() =>
-                    onInspectCard({
-                      kind: 'villain',
-                      card: curse,
-                      villainId: player.villainId,
-                    })
-                  }
-                />
-                <Sparkles
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1.5 right-1.5 w-3.5 h-3.5 text-[#6EE7B7]"
-                />
-              </div>
-            ))}
+            {loc.curses.map((curse: CardInstance) => {
+              const isPickable = Boolean(isInteractiveOwner && boardSelection?.validCardUids?.has(curse.uid));
+              const isSelected = Boolean(isInteractiveOwner && boardSelection?.selectedCardUids?.has(curse.uid));
+              return (
+                <div
+                  key={curse.uid}
+                  className={`relative rounded-lg transition-all ${
+                    usesOfficialCards && domainCardsCount === 1 ? 'w-full max-w-[76px]' : 'w-full'
+                  } ${
+                    isSelected
+                      ? 'ring-2 ring-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.75)] -translate-y-1 z-30'
+                      : isPickable
+                        ? 'ring-2 ring-[#F5CE6B] shadow-[0_0_16px_rgba(245,206,107,0.7)] hover:-translate-y-1 z-20 animate-pulse'
+                        : ''
+                  }`}
+                >
+                  <VillainCardView
+                    card={curse}
+                    villainId={player.villainId}
+                    size="board"
+                    highlighted={isPickable || isSelected}
+                    onClick={() => {
+                      if (isPickable && boardSelection?.onSelectBoardCard) {
+                        boardSelection.onSelectBoardCard(idx, curse);
+                      } else {
+                        onInspectCard({
+                          kind: 'villain',
+                          card: curse,
+                          villainId: player.villainId,
+                        });
+                      }
+                    }}
+                  />
+                  <Sparkles
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1.5 right-1.5 w-3.5 h-3.5 text-[#6EE7B7]"
+                  />
+                </div>
+              );
+            })}
 
             {synOmnidroidVillainHere && (() => {
               const stage = player.omnidroidStage ?? 'vx8';
@@ -1075,25 +1140,29 @@ export function RealmBoard({
       className="w-full max-w-[1100px] 2xl:max-w-[1360px] mx-auto px-3 md:px-4 py-1 flex-1 flex flex-col justify-center"
     >
       {/* Contextual Turn Guidance Bar */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-[#171220]/90 border border-[#C8A253]/28">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#E7DAC0]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-[#171220]/90 light:bg-[#FCF8F0]/92 light:backdrop-blur-sm border border-[#C8A253]/28 light:border-[#B89047]/48 light:shadow-[0_3px_12px_rgba(68,48,20,0.09)]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#E7DAC0] light:text-[#2B2036]">
           <span
-            className="font-display font-semibold whitespace-nowrap"
+            className="font-display font-bold whitespace-nowrap light:!text-[#7E4D06]"
             style={{ color: villainDef.theme.accentBright }}
           >
             {isInteractiveOwner
               ? game.phase === 'move'
-                ? 'Paso 1: Mueve tu ficha'
+                ? player.currentLocation < 0
+                  ? 'Turno 1: Elige tu locación inicial'
+                  : 'Paso 1: Mueve tu ficha'
                 : 'Paso 2: Realiza acciones'
               : `Inspeccionando el Dominio ${deVillano(villainDef.name)}`}
           </span>
-          <span aria-hidden="true" className="hidden sm:inline text-[#786D84]">
+          <span aria-hidden="true" className="hidden sm:inline text-[#786D84] light:text-[#9E8968]">
             ·
           </span>
-          <span className="text-[#C8BEA9]">
+          <span className="text-[#C8BEA9] light:text-[#443554]">
             {isInteractiveOwner
               ? game.phase === 'move'
-                ? 'Selecciona una locación desbloqueada del tablero para mover tu ficha.'
+                ? player.currentLocation < 0
+                  ? 'Tu ficha comienza fuera del tablero. Toca cualquier locación desbloqueada para empezar.'
+                  : 'Selecciona una locación desbloqueada del tablero para mover tu ficha.'
                 : 'Pulsa los medallones circulares descubiertos de tu locación y luego Finalizar Turno.'
               : `${villainDef.objectiveShort} (${progress.label})`}
           </span>
@@ -1105,13 +1174,13 @@ export function RealmBoard({
               data-testid="rival-deck-stats"
               className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums"
             >
-              <span className="px-2 py-0.5 rounded bg-[#221A2E] border border-[#C8A253]/40 text-[#F3DFAD]">
+              <span className="px-2 py-0.5 rounded bg-[#221A2E] light:bg-[#F3E9D2] border border-[#C8A253]/40 light:border-[#B89047]/50 text-[#F3DFAD] light:text-[#6E4406]">
                 Mazo Villano: {player.villainDeck.length}
               </span>
-              <span className="px-2 py-0.5 rounded bg-[#1E1729] border border-white/15 text-[#D8CEE4]">
+              <span className="px-2 py-0.5 rounded bg-[#1E1729] light:bg-[#EFE6D4] border border-white/15 light:border-[#C2A46D]/45 text-[#D8CEE4] light:text-[#3A2D49]">
                 Descarte: {player.villainDiscard.length}
               </span>
-              <span className="px-2 py-0.5 rounded bg-[#1A1424] border border-white/10 text-[#B8ACBF]">
+              <span className="px-2 py-0.5 rounded bg-[#1A1424] light:bg-[#EFE6D4] border border-white/10 light:border-[#C2A46D]/45 text-[#B8ACBF] light:text-[#524362]">
                 Mano: {player.hand.length}
               </span>
             </div>
@@ -1157,9 +1226,21 @@ export function RealmBoard({
               Usar Bastón (acción adyacente)
             </button>
           )}
+          {isPlayerProtectedByFateToken(game, player.playerIndex) && (
+            <span
+              data-testid="board-fate-token-badge"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E9D5FF] bg-[#2B1D42] border border-[#C084FC]/75 rounded px-2 py-0.5"
+              title="Regla oficial 5-6 jugadores: este jugador no puede volver a ser objetivo de Destino hasta que otro jugador reciba Destino."
+            >
+              <Shield className="w-3 h-3" />
+              Ficha de Destino (protegido)
+            </span>
+          )}
           {canStayHere && (
             <span className="text-[11px] font-semibold text-[#C4B5FD]">
-              Desvanecerse: puedes permanecer en tu locación este turno
+              {player.tmCanStayThisTurn && player.villainId === 'tamatoa'
+                ? 'Maui Estrella de Mar: puedes permanecer en tu locación este turno'
+                : 'Desvanecerse: puedes permanecer en tu locación este turno'}
             </span>
           )}
           {dragonShieldCount > 0 && (
@@ -1800,24 +1881,48 @@ export function RealmBoard({
             const lair = player.locations[2];
             const hasHook = lair?.items.some((i) => i.defId === 'tm_mauis_hook') ?? false;
             const hasHeart = lair?.items.some((i) => i.defId === 'tm_f_heart_of_te_fiti') ?? false;
+            const activeDisc = player.tmActiveCostDiscount ?? 0;
+            const nextDisc = player.tmNextTurnCostDiscount ?? 0;
             return (
-              <span
-                data-testid="tamatoa-status-pill"
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-0.5 tabular-nums border text-[#FEF08A] bg-[#291240]/95 border-[#C084FC]/75"
-              >
-                Anzuelo: {hasHook ? '✓' : '✗'} · Corazón: {hasHeart ? '✓' : '✗'} · Mazo Maui: {mauiLeft}
-              </span>
+              <>
+                <span
+                  data-testid="tamatoa-status-pill"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-0.5 tabular-nums border text-[#FEF08A] bg-[#291240]/95 border-[#C084FC]/75"
+                >
+                  Anzuelo: {hasHook ? '✓' : '✗'} · Corazón: {hasHeart ? '✓' : '✗'} · Mazo Maui: {mauiLeft}
+                </span>
+                {activeDisc > 0 && (
+                  <span className="text-[11px] font-semibold text-[#FDE68A] bg-[#3B175E]/95 border border-[#FACC15]/75 rounded px-2 py-0.5">
+                    No Tan Rudo: -{activeDisc} coste este turno
+                  </span>
+                )}
+                {nextDisc > 0 && (
+                  <span className="text-[11px] font-semibold text-[#E9D5FF] bg-[#291240]/95 border border-[#C084FC]/60 rounded px-2 py-0.5">
+                    Próximo turno: -{nextDisc} coste
+                  </span>
+                )}
+              </>
             );
           })()}
           {player.villainId === 'prince_hans' && (() => {
             const rings = (player.phFrozenRings ?? []).length;
             return (
-              <span
-                data-testid="prince-hans-status-pill"
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-0.5 tabular-nums border text-[#BAE6FD] bg-[#102145]/95 border-[#7DD3FC]/75"
-              >
-                {player.phBoardFrozen ? 'CONGELADO' : 'Normal'} · Anillos: {rings}/16 · Anna {player.phRemovedAnna ? '✓' : '✗'} · Elsa {player.phRemovedElsa ? '✓' : '✗'}
-              </span>
+              <>
+                <span
+                  data-testid="prince-hans-status-pill"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-0.5 tabular-nums border text-[#BAE6FD] bg-[#102145]/95 border-[#7DD3FC]/75"
+                >
+                  {player.phBoardFrozen ? 'CONGELADO' : 'Normal'} · Anillos: {rings}/16 · Anna {player.phRemovedAnna ? '✓' : '✗'} · Elsa {player.phRemovedElsa ? '✓' : '✗'}
+                </span>
+                {player.phAdjacentActionsThisTurn && (
+                  <span
+                    data-testid="hans-adjacent-pill"
+                    className="text-[11px] font-semibold text-[#E0F2FE] bg-[#0B2A4A]/95 border border-[#7DD3FC]/80 rounded px-2 py-0.5"
+                  >
+                    Tan Desesperada por Amor: 1 acción en cada locación adyacente
+                  </span>
+                )}
+              </>
             );
           })()}
           {player.villainId === 'ernesto_de_la_cruz' && (() => {
@@ -1873,6 +1978,31 @@ export function RealmBoard({
               >
                 Pista: #{pos}/18{racer !== null && racer !== undefined ? ` · Corredor: #${racer}/18` : ' · Sin carrera'}
               </span>
+            );
+          })()}
+          {player.villainId === 'torta_evil_twin' && (() => {
+            const vanq = getTetSweetHeroesVanquished(player);
+            const robots = getTetRobotsInLaurasRoom(player);
+            const tortaBlocking = hasTetTortaInPlay(player);
+            return (
+              <>
+                <span
+                  data-testid="torta-evil-twin-status-pill"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-0.5 tabular-nums border text-[#FDE68A] bg-[#4D1016]/95 border-[#F5C451]/75"
+                >
+                  Dulces: {vanq}/3 · Robots en Laura&apos;s Room: {robots}/3
+                </span>
+                {tortaBlocking && (
+                  <span className="text-[11px] font-semibold text-[#FCA5A5] bg-[#450A0A]/90 border border-[#F87171]/70 rounded px-2 py-0.5">
+                    Torta en juego: ningún Héroe puede ser vencido (usa It&apos;s a Trap)
+                  </span>
+                )}
+                {player.tetCannotPlayAlliesThisTurn && (
+                  <span className="text-[11px] font-semibold text-[#FDE68A] bg-[#451A03]/90 border border-[#F59E0B]/70 rounded px-2 py-0.5">
+                    Production Sabotage: sin Aliados este turno
+                  </span>
+                )}
+              </>
             );
           })()}
         </div>
@@ -1959,7 +2089,7 @@ export function RealmBoard({
               }`}
             >
               <div
-                className="rounded-xl p-[6px]"
+                className="realm-board-frame rounded-xl p-[6px]"
                 style={{
                   backgroundColor: cardStyle.boardFrame,
                   boxShadow: `0 18px 42px rgba(0,0,0,0.82), inset 0 0 0 2px ${cardStyle.boardTrim}88`,
@@ -2004,7 +2134,7 @@ export function RealmBoard({
                 })()}
 
                 {/* 4 Interactive Location Column Overlays aligned precisely with the 4 printed panels */}
-                <div className="absolute inset-y-0 left-[16.0%] right-[0.4%] grid grid-cols-4">
+                <div className={`absolute inset-y-0 ${layout.gridClass ?? 'left-[16.0%] right-[0.4%]'} grid grid-cols-4`}>
                   {player.locations.map((loc, idx) => {
                     const isCurrent = player.currentLocation === idx;
                     const canMoveHere =
@@ -2067,24 +2197,26 @@ export function RealmBoard({
                         ) : null}
 
                         {/* Top Printed Action Medallion Overlays */}
-                        {topActions.map(({ slot, blocked, used, viaSirHiss }, slotIdx) =>
+                        {topActions.map(({ slot, blocked, used, viaSirHiss, viaHansAdjacent }, slotIdx) =>
                           renderOfficialBoardMedallionOverlay(
                             slot,
                             blocked,
                             used,
                             viaSirHiss,
+                            viaHansAdjacent,
                             isCurrent,
                             { left: topX[slotIdx] ?? '50%', top: layout.topY }
                           )
                         )}
 
                         {/* Bottom Printed Action Medallion Overlays */}
-                        {bottomActions.map(({ slot, blocked, used, viaSirHiss }, slotIdx) =>
+                        {bottomActions.map(({ slot, blocked, used, viaSirHiss, viaHansAdjacent }, slotIdx) =>
                           renderOfficialBoardMedallionOverlay(
                             slot,
                             blocked,
                             used,
                             viaSirHiss,
+                            viaHansAdjacent,
                             isCurrent,
                             { left: bottomX[slotIdx] ?? '50%', top: layout.bottomY }
                           )
@@ -2246,8 +2378,9 @@ export function RealmBoard({
                                 </div>
                                 <button
                                   type="button"
+                                  data-testid="stay-here-btn"
                                   onClick={() => onMoveToLocation(idx)}
-                                  aria-label={`Permanecer en ${loc.name} (Desvanecerse)`}
+                                  aria-label={`Permanecer en ${loc.name} (${player.tmCanStayThisTurn && player.villainId === 'tamatoa' ? 'Maui Estrella de Mar' : 'Desvanecerse'})`}
                                   className="pointer-events-auto px-2 py-0.5 rounded-md font-display text-[9px] lg:text-[10px] font-bold tracking-wide text-[#0E091A] bg-[#C4B5FD] hover:bg-[#DDD6FE] transition-all whitespace-nowrap cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.85)] border border-white/80"
                                 >
                                   Permanecer aquí
@@ -2465,9 +2598,9 @@ export function RealmBoard({
 
               {/* Left Objective Counter + 4-Column Tucked Villain Cards Tray aligned cleanly beneath the printed board (zero overlap with printed objective box!) */}
               <div className="pt-1.5 flex items-stretch gap-2 pr-[0.4%]">
-                <div className="w-[15.6%] shrink-0 rounded-b-md bg-[#14101B]/95 border border-white/10 px-2 py-2 flex flex-col justify-center gap-1">
+                <div className="w-[15.6%] shrink-0 rounded-b-md bg-[#14101B]/95 light:bg-[#F7F0E1]/95 border border-white/10 light:border-[#B89047]/45 px-2 py-2 flex flex-col justify-center gap-1">
                   <div className="flex items-center justify-between gap-1 text-[9.5px] lg:text-[10.5px]">
-                    <span className="font-display font-bold text-[#F5D687] uppercase tracking-wider">
+                    <span className="font-display font-bold text-[#F5D687] light:text-[#7A4D08] uppercase tracking-wider">
                       {player.villainId === 'queen_of_hearts'
                         ? 'Arcos'
                         : player.villainId === 'captain_hook'
@@ -2508,11 +2641,12 @@ export function RealmBoard({
                                                     player.villainId === 'prince_hans' ||
                                                     player.villainId === 'sanderson_sisters' ||
                                                     player.villainId === 'shere_khan' ||
-                                                    player.villainId === 'tamatoa'
+                                                    player.villainId === 'tamatoa' ||
+                                                    player.villainId === 'torta_evil_twin'
                                                   ? 'Objetivo'
                                                   : 'Poder'}
                     </span>
-                    <span className="font-mono font-bold text-[#FFF3D1] tabular-nums">
+                    <span className="font-mono font-bold text-[#FFF3D1] light:text-[#22182C] tabular-nums">
                       {player.villainId === 'queen_of_hearts' || player.villainId === 'maleficent'
                         ? `${progress.current}/${progress.target}`
                         : player.villainId === 'scar'
@@ -2556,7 +2690,8 @@ export function RealmBoard({
                                             player.villainId === 'prince_hans' ||
                                             player.villainId === 'sanderson_sisters' ||
                                             player.villainId === 'shere_khan' ||
-                                            player.villainId === 'tamatoa'
+                                            player.villainId === 'tamatoa' ||
+                                            player.villainId === 'torta_evil_twin'
                                           ? progress.readyToWin
                                             ? '¡Listo!'
                                             : `${progress.current}/${progress.target}`
@@ -2569,7 +2704,7 @@ export function RealmBoard({
                                             : `${player.power}/20`}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#0C0912] overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-[#0C0912] light:bg-[#DFD2B8] overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{
@@ -2838,7 +2973,8 @@ export function RealmBoard({
                       player.villainId === 'prince_hans' ||
                       player.villainId === 'sanderson_sisters' ||
                       player.villainId === 'shere_khan' ||
-                      player.villainId === 'tamatoa'
+                      player.villainId === 'tamatoa' ||
+                      player.villainId === 'torta_evil_twin'
                         ? `${progress.current}/${progress.target}`
                         : progress.label}
                     </span>
@@ -2928,8 +3064,15 @@ export function RealmBoard({
                               : 'opacity-100'
                           }`}
                         >
-                          {topActions.map(({ slot, blocked, used, viaSirHiss }) =>
-                            renderCircularActionMedallion(slot, blocked, used, viaSirHiss, isCurrent)
+                          {topActions.map(({ slot, blocked, used, viaSirHiss, viaHansAdjacent }) =>
+                            renderCircularActionMedallion(
+                              slot,
+                              blocked,
+                              used,
+                              viaSirHiss,
+                              viaHansAdjacent,
+                              isCurrent
+                            )
                           )}
                         </div>
 
@@ -3016,8 +3159,15 @@ export function RealmBoard({
                           bottomActions.length === 3 ? 'justify-around' : 'justify-between'
                         }`}
                       >
-                        {bottomActions.map(({ slot, blocked, used, viaSirHiss }) =>
-                          renderCircularActionMedallion(slot, blocked, used, viaSirHiss, isCurrent)
+                        {bottomActions.map(({ slot, blocked, used, viaSirHiss, viaHansAdjacent }) =>
+                          renderCircularActionMedallion(
+                            slot,
+                            blocked,
+                            used,
+                            viaSirHiss,
+                            viaHansAdjacent,
+                            isCurrent
+                          )
                         )}
                       </div>
                     </div>

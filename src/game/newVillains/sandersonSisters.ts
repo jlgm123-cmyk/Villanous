@@ -257,16 +257,20 @@ export function onSsVillainMove(
     }
     discarded.push(dr.drawn[0]);
   }
-  curP = { ...curP, fateDiscard: [...curP.fateDiscard, ...discarded] };
+  curP = { ...curP, fateDiscard: [...curP.fateDiscard, ...discarded, ...(foundEffect ? [foundEffect] : [])] };
   let nextState = nvReplacePlayer({ ...state, rngSeed: seed }, playerIndex, curP);
   if (foundEffect) {
+    const oppIdx =
+      state.players.length > 1
+        ? (playerIndex + 1) % state.players.length
+        : playerIndex;
     nextState = nvLog(
       nextState,
       playerIndex,
       `Binx reveló y activó ${foundEffect.name}.`,
       'fate'
     );
-    return handleSsFateCard(nextState, playerIndex, playerIndex, foundEffect) ?? nextState;
+    return handleSsFateCard(nextState, oppIdx, playerIndex, foundEffect) ?? nextState;
   }
   return nextState;
 }
@@ -625,7 +629,11 @@ export function handleSsFateCard(
           ...l,
           allies: l.allies.filter((a) => a.uid !== ally.uid),
         }));
-        nextP = { ...nextP, villainDiscard: [...nextP.villainDiscard, ally] };
+        const attached = ally.attachedItems ?? [];
+        nextP = {
+          ...nextP,
+          villainDiscard: [...nextP.villainDiscard, ...attached, { ...ally, attachedItems: [] }],
+        };
       }
       const sh = nvShuffle([...nextP.villainDeck, ...nextP.villainDiscard], state.rngSeed);
       nextP = { ...nextP, villainDeck: sh.shuffled, villainDiscard: [] };

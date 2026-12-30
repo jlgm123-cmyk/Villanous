@@ -54,7 +54,7 @@ import {
   hasTamatoaUnattachedHook,
   onTamatoaEndTurn,
   onTamatoaHeroDefeated,
-  onTamatoaStartTurnBeforeMove,
+  onTamatoaStartTurn,
   resolveTamatoaChoice,
 } from './tamatoa';
 import {
@@ -107,6 +107,23 @@ import {
 import {
   resolveNewVillainConditionChoice,
 } from './conditions';
+import {
+  canTetPlayCard,
+  canTetPlayCardAtLocation,
+  canTetTargetHero,
+  checkTetInstantWin,
+  getTetAllyStrengthMod,
+  getTetHeroStrengthMod,
+  getTetObjectiveProgress,
+  getTetVanquishStrengthBonus,
+  handleTetFateCard,
+  handleTetPlayCard,
+  hasTetForceFieldAtLocation,
+  onTetEndTurn,
+  onTetHeroDefeated,
+  onTetStartTurn,
+  resolveTetChoice,
+} from './tortaEvilTwin';
 
 export { isNewVillainId } from './helpers';
 export {
@@ -124,6 +141,13 @@ export { getPhRingsAtLocation, hasPhRingOnSlot, isPhLocationFullyFrozen } from '
 export { getEdFaceDownCount, getEdPhotoGrid, hasEdFamilyBlessingInPlay } from './ernesto';
 export { hasSsHallowedGroundAtLocation, isHeroSalted } from './sandersonSisters';
 export { findKcVanellope, getKcGlitchCount } from './kingCandy';
+export {
+  getTetRobotsInLaurasRoom,
+  getTetSweetHeroesVanquished,
+  getTetVanquishStrengthBonus,
+  hasTetTortaInPlay,
+  isTetRobotAlly,
+} from './tortaEvilTwin';
 
 /** 1. Initialize villain-specific state in createGame */
 export function initNewVillainPlayer(
@@ -168,12 +192,16 @@ export function initNewVillainPlayer(
   } else if (p.villainId === 'king_candy') {
     p.kcTrackPos = 0;
     p.kcRacerPos = null;
+  } else if (p.villainId === 'torta_evil_twin') {
+    p.tetSweetHeroesVanquished = 0;
+    p.tetCannotPlayAlliesNextTurn = false;
+    p.tetCannotPlayAlliesThisTurn = false;
   }
 
   return { player: p, nextUid: uid, nextSeed: rng };
 }
 
-/** 2. Objective progress for all 7 new villains */
+/** 2. Objective progress for all new villains */
 export function getNewVillainObjectiveProgress(player: PlayerState): ObjectiveProgress | null {
   switch (player.villainId) {
     case 'shere_khan':
@@ -190,6 +218,8 @@ export function getNewVillainObjectiveProgress(player: PlayerState): ObjectivePr
       return getSsObjectiveProgress(player);
     case 'king_candy':
       return getKcObjectiveProgress(player);
+    case 'torta_evil_twin':
+      return getTetObjectiveProgress(player);
     default:
       return null;
   }
@@ -213,6 +243,12 @@ export function getNewVillainExtraActions(location: LocationState): ActionSlot[]
         id: `ed_guitar_pow_${item.uid}`,
         type: 'gain_power',
         amount: 2,
+        position: 'bottom',
+      });
+    } else if (item.defId === 'tet_mass_production') {
+      extra.push({
+        id: `item_action_tet_mass_prod_${item.uid}`,
+        type: 'play_card',
         position: 'bottom',
       });
     }
@@ -246,6 +282,7 @@ export function canNewVillainTargetHero(player: PlayerState, hero: FateCardInsta
   }
   if (!canPhTargetHero(player, hero)) return false;
   if (!canSsTargetHero(player, hero)) return false;
+  if (!canTetTargetHero(player, hero)) return false;
   return true;
 }
 
@@ -279,7 +316,7 @@ export function getNewVillainCardCostMod(
   return mod;
 }
 
-/** 9. Location play restriction (e.g., Davy Jones Treasure Chest blocks playing Allies there) */
+/** 9. Location play restriction (e.g., Davy Jones Treasure Chest / Panqueca block playing Allies) */
 export function canNewVillainPlayCardAtLocation(
   player: PlayerState,
   card: CardInstance,
@@ -288,7 +325,21 @@ export function canNewVillainPlayCardAtLocation(
   if (player.villainId === 'davy_jones' && card.type === 'ally') {
     if (isDjLocationBlockedByTreasureChest(player, locIdx)) return false;
   }
+  if (player.villainId === 'torta_evil_twin') {
+    if (!canTetPlayCardAtLocation(player, card, locIdx)) return false;
+  }
   return true;
+}
+
+/** 9b. Card playability restriction for new villains */
+export function canNewVillainPlayCard(
+  player: PlayerState,
+  card: CardInstance
+): { ok: boolean; reason?: string } {
+  if (player.villainId === 'torta_evil_twin') {
+    return canTetPlayCard(player, card);
+  }
+  return { ok: true };
 }
 
 /** 10. Dynamic Hero / Ally Strength modifiers */
@@ -302,6 +353,7 @@ export function getNewVillainHeroStrengthMod(
   mod += getTamatoaHeroStrengthMod(location);
   mod += getPhHeroStrengthMod(location, hero, player);
   mod += getEdHeroStrengthMod(hero, player);
+  mod += getTetHeroStrengthMod(location, hero);
   return mod;
 }
 
@@ -315,10 +367,24 @@ export function getNewVillainAllyStrengthMod(
   mod += getDjAllyStrengthMod(location, ally, player);
   mod += getPhAllyStrengthMod(location, ally, player);
   mod += getSsAllyStrengthMod(ally, player);
+  mod += getTetAllyStrengthMod(location, ally);
   return mod;
 }
 
-/** 11. Villain movement hooks */
+/** 11. Villain start-of-turn hooks (before move phase) */
+export function onNewVillainStartTurn(state: GameState, playerIndex: number): GameState {
+  const p = state.players[playerIndex];
+  if (!p || !isNewVillainId(p.villainId)) return state;
+  if (p.villainId === 'tamatoa') {
+    return onTamatoaStartTurn(state, playerIndex);
+  }
+  if (p.villainId === 'torta_evil_twin') {
+    return onTetStartTurn(state, playerIndex);
+  }
+  return state;
+}
+
+/** 11b. Villain movement hooks (after arriving at destination) */
 export function onNewVillainMove(
   state: GameState,
   playerIndex: number,
@@ -326,9 +392,7 @@ export function onNewVillainMove(
 ): GameState {
   let cur = state;
   const p = cur.players[playerIndex];
-  if (p.villainId === 'tamatoa') {
-    cur = onTamatoaStartTurnBeforeMove(cur, playerIndex);
-  } else if (p.villainId === 'prince_hans') {
+  if (p.villainId === 'prince_hans') {
     cur = onPhVillainMove(cur, playerIndex, toLocIdx);
   } else if (p.villainId === 'sanderson_sisters') {
     cur = onSsVillainMove(cur, playerIndex, toLocIdx);
@@ -355,7 +419,6 @@ export function onNewVillainEndTurn(state: GameState, playerIndex: number): Game
       ...p,
       phAdjacentActionsThisTurn: false,
       phUsedAdjacentLocsThisTurn: [],
-      phDukeUsedThisTurn: false,
     });
   } else if (p.villainId === 'sanderson_sisters') {
     cur = nvReplacePlayer(cur, playerIndex, {
@@ -368,8 +431,9 @@ export function onNewVillainEndTurn(state: GameState, playerIndex: number): Game
     cur = nvReplacePlayer(cur, playerIndex, {
       ...p,
       kcTurboTasticThisTurn: false,
-      kcPayToRaceUsedThisTurn: false,
     });
+  } else if (p.villainId === 'torta_evil_twin') {
+    cur = onTetEndTurn(cur, playerIndex);
   }
   return cur;
 }
@@ -416,6 +480,10 @@ export function shouldPreserveAllyOnVanquish(
   if (slotId === 'kc_cant_be_allowed_to_race') {
     return { preserve: true };
   }
+  // Torta's Evil Twin: Force Field preserves Allies used in Vanquish at its location
+  if (player.villainId === 'torta_evil_twin' && hasTetForceFieldAtLocation(player, locIdx)) {
+    return { preserve: true };
+  }
   return { preserve: false };
 }
 
@@ -452,11 +520,13 @@ export function onNewVillainHeroDefeated(
     cur = onSsHeroDefeated(cur, playerIndex, hero);
   } else if (p.villainId === 'king_candy') {
     cur = onKcHeroDefeated(cur, playerIndex, locIdx, hero);
+  } else if (p.villainId === 'torta_evil_twin') {
+    cur = onTetHeroDefeated(cur, playerIndex, locIdx, hero, discardedAllies);
   }
   return cur;
 }
 
-/** 16. Card play hook for all 7 new villains */
+/** 16. Card play hook for all new villains */
 export function onNewVillainPlayCard(
   state: GameState,
   playerIndex: number,
@@ -482,6 +552,8 @@ export function onNewVillainPlayCard(
       return handleSsPlayCard(state, playerIndex, card, costPaid);
     case 'king_candy':
       return handleKcPlayCard(state, playerIndex, card, locIdx);
+    case 'torta_evil_twin':
+      return handleTetPlayCard(state, playerIndex, card, locIdx);
     default:
       return null;
   }
@@ -542,6 +614,8 @@ export function onNewVillainFateCard(
       return handleSsFateCard(state, actorIndex, targetIndex, card, locIdx);
     case 'king_candy':
       return handleKcFateCard(state, actorIndex, targetIndex, card);
+    case 'torta_evil_twin':
+      return handleTetFateCard(state, actorIndex, targetIndex, card, locIdx);
     default:
       return null;
   }
@@ -571,9 +645,6 @@ export function onNewVillainAllyOrItemMoved(
   toLocIdx: number
 ): GameState {
   const p = state.players[playerIndex];
-  if (p.villainId === 'tamatoa') {
-    return checkTamatoaInstantWin(state, playerIndex);
-  }
   if (p.villainId === 'sanderson_sisters') {
     return onSsAllyMoved(state, playerIndex, card, toLocIdx);
   }
@@ -582,6 +653,12 @@ export function onNewVillainAllyOrItemMoved(
   }
   if (p.villainId === 'davy_jones' && card.defId === 'dj_bootstrap_bill') {
     return handleDjPlayCard(state, playerIndex, card, toLocIdx) ?? state;
+  }
+  if (p.villainId === 'tamatoa') {
+    return checkTamatoaInstantWin(state, playerIndex);
+  }
+  if (p.villainId === 'torta_evil_twin') {
+    return checkTetInstantWin(state, playerIndex);
   }
   return state;
 }
@@ -600,6 +677,7 @@ export function resolveNewVillainChoice(state: GameState, optionId: string): Gam
     resolveEdChoice(state, handlerKey, optionId, context) ??
     resolveSsChoice(state, handlerKey, optionId, context) ??
     resolveKcChoice(state, handlerKey, optionId, context) ??
+    resolveTetChoice(state, handlerKey, optionId, context) ??
     { ...state, pending: null };
 
   if (!result.pending && resumePending && result.status === 'playing') {
@@ -632,16 +710,32 @@ export function pickAiNewVillainChoice(
     // Pay maximum available to advance fastest
     return enabled[enabled.length - 1].id;
   }
+  if (pending.handlerKey === 'tet_its_a_trap_place_robot') {
+    const laura = enabled.find((o) => o.id === '0');
+    if (laura) return laura.id;
+  }
   return enabled[0].id;
 }
 
 export function checkNewVillainAllInstantWins(state: GameState, playerIndex: number): GameState {
   const p = state.players[playerIndex];
-  if (p.villainId === 'tamatoa') return checkTamatoaInstantWin(state, playerIndex);
   if (p.villainId === 'ernesto_de_la_cruz') return checkEdInstantWin(state, playerIndex);
+  if (p.villainId === 'tamatoa') return checkTamatoaInstantWin(state, playerIndex);
+  if (p.villainId === 'torta_evil_twin') return checkTetInstantWin(state, playerIndex);
   return state;
 }
 
 export function checkNewVillainKaasEyes(player: PlayerState): boolean {
   return hasSkKaasEyesAtCurrentLocation(player);
+}
+
+export function getNewVillainVanquishBonus(
+  player: PlayerState,
+  locationIndex: number,
+  selectedAllies: Array<{ locIdx: number; ally: CardInstance }>
+): number {
+  if (player.villainId === 'torta_evil_twin') {
+    return getTetVanquishStrengthBonus(locationIndex, selectedAllies);
+  }
+  return 0;
 }

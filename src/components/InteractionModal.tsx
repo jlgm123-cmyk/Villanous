@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Dices, Sparkles, Swords, X } from 'lucide-react';
+import { Check, Dices, Shield, Sparkles, Swords, X } from 'lucide-react';
 import { isAiPendingActor } from '../game/ai';
 import {
   isNewVillainConditionKind,
@@ -7,12 +7,16 @@ import {
 } from '../game/newVillains';
 import {
   canEnlargeOrNormalizeHero,
+  canFuryShrinkHero,
   canMoveAllyCard,
+  canNewVillainPlayCardAtLocation,
   canPlayCard,
   canPlayHeroToLocation,
   canShrinkOrNormalizeHero,
   canTargetHeroForVanquish,
   controlsTalisman,
+  isHeroEligibleForFateAttachment,
+  getNewVillainVanquishBonus,
   getActivatableCards,
   getArielMovableItems,
   getBashfulBrewTax,
@@ -70,6 +74,7 @@ import {
   isHeroProtectedByDisguise,
   isHeroTaunted,
   isLocationBlockedForCurse,
+  isPlayerProtectedByFateToken,
   isRavenActionUsable,
   isScarHyena,
   getYzmaCruelIronyEffects,
@@ -108,6 +113,7 @@ import type { FateChoiceExtras, GameState, PuppyToken } from '../game/types';
 import { FateRealmPreview } from './FateRealmPreview';
 import { FateCardView, VillainCardView } from './GameCard';
 import { PuppyTokenTile } from './PuppyToken';
+import { SmoothImage } from './SmoothImage';
 import { VillainPawn } from './VillainIcons';
 
 interface InteractionModalProps {
@@ -733,6 +739,18 @@ export function InteractionModal({
     name: string;
   } | null>(null);
 
+  // Gaston Lumière & Sra. Potts Fate local pickers
+  const [gastonLumiereLocIdx, setGastonLumiereLocIdx] = useState<number | null>(null);
+  const [gastonLumiereHeroPick, setGastonLumiereHeroPick] = useState<{
+    fromLocIdx: number;
+    heroUid: string;
+    name: string;
+  } | null>(null);
+  const [gastonPottsLocIdx, setGastonPottsLocIdx] = useState<number | null>(null);
+  const [gastonPottsMoves, setGastonPottsMoves] = useState<
+    Record<string, { kind: 'hero' | 'fate_item'; fromLocIdx: number; toLocIdx: number }>
+  >({});
+
   // Lady Tremaine local pickers
   const [ltSweetAlly, setLtSweetAlly] = useState<{ fromLocIdx: number; allyUid: string; name: string } | null>(null);
   const [ltBibbidiHero, setLtBibbidiHero] = useState<{ fromLocIdx: number; heroUid: string; name: string } | null>(null);
@@ -967,14 +985,14 @@ export function InteractionModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-black/75"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-black/75 light:bg-[#23192D]/50 light:backdrop-blur-xs"
     >
       <div
-        className={`w-full ${
-          wideFateModal ? 'max-w-4xl' : 'max-w-3xl'
-        } max-h-[90vh] overflow-y-auto villain-scroll rounded-xl bg-[#1A1423] border border-[#C8A253]/45 shadow-2xl shadow-black/80 p-3.5 sm:p-4 md:p-5 space-y-3`}
+        className={`interaction-modal-shell w-full ${
+          wideFateModal ? 'max-w-5xl' : 'max-w-3xl'
+        } max-h-[92vh] overflow-y-auto villain-scroll rounded-xl bg-[#1A1423] border border-[#C8A253]/45 shadow-2xl shadow-black/80 p-3.5 sm:p-4 md:p-5 space-y-3`}
       >
-        {/* 0. FATE — SELECT TARGET OPPONENT (3–4 PLAYER MATCHES) */}
+        {/* 0. FATE — SELECT TARGET OPPONENT (3–6 PLAYER MATCHES) */}
         {pending.type === 'fate_select_target' && (
           <>
             <div className="flex items-start justify-between gap-4">
@@ -987,6 +1005,11 @@ export function InteractionModal({
                 </h2>
                 <p className="text-xs text-[#BEB3C7] mt-0.5">
                   Revelarás las 2 cartas superiores del mazo de Destino del villano seleccionado y jugarás 1 en su Reino.
+                  {game.players.length >= 5 && (
+                    <span className="text-[#D8B4FE] font-medium">
+                      {' '}Regla de 5–6 jugadores: quien tenga la Ficha de Destino queda protegido hasta que otro jugador reciba Destino.
+                    </span>
+                  )}
                 </p>
               </div>
               <button
@@ -999,46 +1022,67 @@ export function InteractionModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div
+              className={`grid grid-cols-1 ${
+                game.players.length >= 5 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-3'
+              } gap-3`}
+            >
               {game.players
                 .filter((p) => p.playerIndex !== game.activePlayerIndex)
                 .map((opp) => {
                   const vDef = VILLAINS[opp.villainId];
                   const prog = getObjectiveProgress(opp);
                   const heroCount = opp.locations.reduce((sum, l) => sum + l.heroes.length, 0);
+                  const isProtected = isPlayerProtectedByFateToken(game, opp.playerIndex);
                   return (
                     <button
                       key={opp.playerIndex}
                       type="button"
-                      onClick={() => onSelectFateTarget(opp.playerIndex)}
-                      className="flex flex-col text-left rounded-lg overflow-hidden bg-[#221B2E] border border-[#C8A253]/35 hover:border-[#F0C45A] hover:-translate-y-0.5 transition-all cursor-pointer"
+                      disabled={isProtected}
+                      data-testid={`fate-target-btn-${opp.playerIndex}`}
+                      onClick={() => !isProtected && onSelectFateTarget(opp.playerIndex)}
+                      className={`flex flex-col text-left rounded-lg overflow-hidden border transition-all ${
+                        isProtected
+                          ? 'bg-[#171222] border-[#C084FC]/45 opacity-60 cursor-not-allowed'
+                          : 'bg-[#221B2E] border-[#C8A253]/35 hover:border-[#F0C45A] hover:-translate-y-0.5 cursor-pointer'
+                      }`}
                     >
-                      <div className="flex items-center gap-3 p-3 bg-[#17121F] border-b border-white/10">
-                        {vDef.portraitUrl ? (
-                          <img
-                            src={vDef.portraitUrl}
-                            alt={vDef.name}
-                            referrerPolicy="no-referrer"
-                            className="w-11 h-11 rounded-md object-contain bg-[#0B0810] border border-[#C8A253]/40 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-11 h-11 rounded-md flex items-center justify-center bg-[#0B0810] border border-[#C8A253]/40 shrink-0">
-                            <VillainPawn villainId={vDef.id} accent={vDef.theme.accent} className="w-6 h-8" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[10px] uppercase tracking-wider text-[#B6A78C]">
-                            {opp.isAi ? 'Rival IA' : opp.name}
-                          </div>
-                          <div className="font-display text-sm font-bold text-[#FAF3E3] leading-tight">
-                            {vDef.name}
+                      <div className="flex items-center justify-between gap-2 p-2.5 bg-[#17121F] border-b border-white/10">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {vDef.portraitUrl ? (
+                            <SmoothImage
+                              src={vDef.portraitUrl}
+                              alt={vDef.name}
+                              className="w-10 h-10 rounded-md object-contain bg-[#0B0810] border border-[#C8A253]/40 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-md flex items-center justify-center bg-[#0B0810] border border-[#C8A253]/40 shrink-0">
+                              <VillainPawn villainId={vDef.id} accent={vDef.theme.accent} className="w-6 h-8" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-[10px] uppercase tracking-wider text-[#B6A78C]">
+                              {opp.isAi ? 'Rival IA' : opp.name}
+                            </div>
+                            <div className="font-display text-sm font-bold text-[#FAF3E3] leading-tight">
+                              {vDef.name}
+                            </div>
                           </div>
                         </div>
+                        {isProtected && (
+                          <span
+                            data-testid={`fate-target-protected-${opp.playerIndex}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#2B1D42] border border-[#C084FC]/80 text-[#E9D5FF] text-[10px] font-bold shrink-0"
+                          >
+                            <Shield className="w-3 h-3" />
+                            Protegido
+                          </span>
+                        )}
                       </div>
-                      <div className="p-3 space-y-2 text-xs">
-                        <div className="flex items-center justify-between text-[#DDD3C0]">
-                          <span>Progreso objetivo</span>
-                          <span className="font-semibold text-[#F3CA68] tabular-nums">
+                      <div className="p-2.5 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between gap-2 text-[#DDD3C0]">
+                          <span className="shrink-0">Progreso</span>
+                          <span className="font-semibold text-[#F3CA68] tabular-nums text-right leading-tight">
                             {prog.label}
                           </span>
                         </div>
@@ -1049,8 +1093,14 @@ export function InteractionModal({
                           </span>
                         </div>
                         <FateRealmPreview targetPlayer={opp} variant="compact" />
-                        <div className="pt-0.5 text-[11px] font-semibold text-[#F3CA68]">
-                          Revelar Destino {deVillano(vDef.name)} →
+                        <div
+                          className={`pt-0.5 text-[11px] font-semibold ${
+                            isProtected ? 'text-[#C084FC]' : 'text-[#F3CA68]'
+                          }`}
+                        >
+                          {isProtected
+                            ? 'Tiene la Ficha de Destino (elige a otro rival)'
+                            : `Revelar Destino ${deVillano(vDef.name)} →`}
                         </div>
                       </div>
                     </button>
@@ -1181,12 +1231,18 @@ export function InteractionModal({
                   const hasDreamlessSleepHere =
                     card.type === 'ally' &&
                     loc.curses.some((c) => c.effectKey === 'curse_dreamless_sleep');
+                  const blockedByNewVillainRule = !canNewVillainPlayCardAtLocation(
+                    activePlayer,
+                    card,
+                    idx
+                  );
                   const disabled =
                     loc.locked ||
                     invalidHeads ||
                     invalidMagicLamp ||
                     invalidPeteItem ||
                     blockedByMerryweather ||
+                    blockedByNewVillainRule ||
                     cantAffordLoc;
                   return (
                     <button
@@ -2362,7 +2418,8 @@ export function InteractionModal({
                 name: h.name,
                 effStr: getHeroEffectiveStrength(loc, h, owner),
                 sizeState: h.sizeState ?? 'normal',
-                eligible: canShrinkOrNormalizeHero(h),
+                eligible:
+                  pending.mode === 'fury' ? canFuryShrinkHero(h) : canShrinkOrNormalizeHero(h),
                 isDormouse: h.effectKey === 'immune_shrink',
               });
             });
@@ -2382,8 +2439,9 @@ export function InteractionModal({
                       : 'Te Hace Más Pequeño — Encoger un Héroe'}
                   </h2>
                   <p className="text-xs text-[#BEB3C7] mt-0.5">
-                    Un Héroe encogido pierde -2 de Fuerza. Si estaba Agrandado, vuelve a su tamaño
-                    normal.
+                    {pending.mode === 'fury'
+                      ? 'Solo puede encoger Héroes en estado Normal (-2 de Fuerza y cubren 1 acción).'
+                      : 'Un Héroe encogido pierde -2 de Fuerza. Si estaba Agrandado, vuelve a su tamaño normal.'}
                   </p>
                 </div>
                 {pending.mode === 'makes_you_smaller' && (
@@ -2771,7 +2829,7 @@ export function InteractionModal({
                 <div className="text-xs font-bold uppercase tracking-widest text-[#F0C45A]">
                   {pending.mode === 'obsession'
                     ? 'Condición Obsesión — Héroe Revelado'
-                    : 'Rival Digno — Héroe Revelado'}
+                    : 'Oponente Digno — Héroe Revelado'}
                 </div>
                 <h2 className="font-display text-lg font-bold text-[#FAF2E1]">
                   {pending.hero.name}
@@ -2965,9 +3023,7 @@ export function InteractionModal({
                   return;
                 }
                 if (
-                  (chosenFate?.effectKey === 'sword_of_truth_attach' ||
-                    chosenFate?.effectKey === 'prophecy_attach') &&
-                  (h.attachedItems ?? []).length > 0
+                  !isHeroEligibleForFateAttachment(targetPlayer, loc, h, chosenFate?.effectKey)
                 ) {
                   return;
                 }
@@ -3080,6 +3136,8 @@ export function InteractionModal({
           const isGastonTheRose = chosenFate?.effectKey === 'gaston_the_rose';
           const isGastonMagicMirror = chosenFate?.effectKey === 'gaston_magic_mirror';
           const isGastonInvention = chosenFate?.effectKey === 'gaston_maurices_invention';
+          const isGastonLumiere = chosenFate?.effectKey === 'gaston_lumiere';
+          const isGastonMrsPotts = chosenFate?.effectKey === 'gaston_mrs_potts';
           // Lady Tremaine Fate cards
           const isLtSweetNightingale = chosenFate?.effectKey === 'lt_sweet_nightingale';
           const isLtBibbidi = chosenFate?.effectKey === 'lt_bibbidi';
@@ -3292,6 +3350,10 @@ export function InteractionModal({
             setGothelMaximusAllyUid(null);
             setGothelShortyLocIdx(null);
             setMimKnowledgeHero(null);
+            setGastonLumiereLocIdx(null);
+            setGastonLumiereHeroPick(null);
+            setGastonPottsLocIdx(null);
+            setGastonPottsMoves({});
             setLtSweetAlly(null);
             setLtBibbidiHero(null);
             setLotsoOneWayHero(null);
@@ -3305,6 +3367,320 @@ export function InteractionModal({
 
           const dualFateSourceName =
             targetPlayer.villainId === 'dr_facilier' ? 'Ray' : 'Dormilón';
+
+          const activeExpandedHeroLocIdx =
+            (isTinkerBell ? tinkerBellLocIdx : null) ??
+            (isStealItemHero ? stealItemLocIdx : null) ??
+            (isKingStefan ? kingStefanLocIdx : null) ??
+            (isKingHubert ? kingHubertLocIdx : null) ??
+            (isAriel ? arielLocIdx : null) ??
+            (isMax ? maxLocIdx : null) ??
+            (isScuttle ? scuttleLocIdx : null) ??
+            (isSebastian ? sebastianLocIdx : null) ??
+            (isEric ? ericLocIdx : null) ??
+            (isHera ? heraLocIdx : null) ??
+            (isPegasus ? pegasusLocIdx : null) ??
+            (isMegara ? megaraLocIdx : null) ??
+            (isHermes ? hermesLocIdx : null) ??
+            (isSneezy ? sneezyLocIdx : null) ??
+            (isBigDaddy ? bigDaddyLocIdx : null) ??
+            (isJuju ? jujuLocIdx : null) ??
+            (isNaveen ? naveenLocIdx : null) ??
+            (isBasil ? basilLocIdx : null) ??
+            (isToby ? tobyLocIdx : null) ??
+            (isSarabi ? sarabiLocIdx : null) ??
+            (isNala ? nalaLocIdx : null) ??
+            (isGastonLumiere ? gastonLumiereLocIdx : null) ??
+            (isGastonMrsPotts ? gastonPottsLocIdx : null) ??
+            (isCruellaCaptain ? cruellaCaptainLocIdx : null) ??
+            (isCruellaColonel ? cruellaColonelLocIdx : null) ??
+            (isCruellaTibbs ? cruellaTibbsLocIdx : null) ??
+            (isCruellaPerdita ? cruellaPerditaLocIdx : null) ??
+            (isGothelMaximus ? gothelMaximusLocIdx : null) ??
+            (isGothelShorty ? gothelShortyLocIdx : null) ??
+            (isSynElastigirl ? synElastigirlLocIdx : null) ??
+            (isSynDash ? synDashLocIdx : null) ??
+            undefined;
+
+          const handleDefaultFateLocClick = (idx: number) => {
+            if (!chosenFate) return;
+            const loc = targetPlayer.locations[idx];
+            if (!loc) return;
+            if (
+              isStealItemHero &&
+              getStealableItemsAtLocation(targetPlayer, idx).length > 0 &&
+              stealItemLocIdx !== idx
+            ) {
+              setStealItemLocIdx(idx);
+              return;
+            }
+            if (
+              isTinkerBell &&
+              loc.allies.some((a) => !a.isWicket) &&
+              tinkerBellLocIdx !== idx
+            ) {
+              setTinkerBellLocIdx(idx);
+              return;
+            }
+            if (isKingStefan && kingStefanLocIdx !== idx) {
+              setKingStefanLocIdx(idx);
+              return;
+            }
+            if (isKingHubert && kingHubertLocIdx !== idx) {
+              const hasAdjAllies = [idx - 1, idx + 1].some(
+                (adj) =>
+                  adj >= 0 &&
+                  adj < targetPlayer.locations.length &&
+                  targetPlayer.locations[adj].allies.length > 0
+              );
+              if (hasAdjAllies) {
+                setKingHubertLocIdx(idx);
+                setKingHubertMoves({});
+                return;
+              }
+            }
+            if (
+              isAriel &&
+              getArielMovableItems(targetPlayer, idx).length > 0 &&
+              arielLocIdx !== idx
+            ) {
+              setArielLocIdx(idx);
+              return;
+            }
+            if (isMax && idx === targetPlayer.currentLocation && maxLocIdx !== idx) {
+              setMaxLocIdx(idx);
+              return;
+            }
+            if (isScuttle && scuttleFateItems.length > 0 && scuttleLocIdx !== idx) {
+              setScuttleLocIdx(idx);
+              return;
+            }
+            if (isSebastian && sebastianContracts.length > 0 && sebastianLocIdx !== idx) {
+              setSebastianLocIdx(idx);
+              return;
+            }
+            if (
+              isEric &&
+              targetPlayer.locations.some((l) => !l.locked && l.heroes.length > 0) &&
+              ericLocIdx !== idx
+            ) {
+              setEricLocIdx(idx);
+              setEricHeroPick(null);
+              return;
+            }
+            if (
+              isHera &&
+              loc.allies.some((a) => a.type === 'titan' && !a.trapped) &&
+              heraLocIdx !== idx
+            ) {
+              setHeraLocIdx(idx);
+              return;
+            }
+            if (
+              isPegasus &&
+              !hasHerculesAtLocation(loc) &&
+              loc.allies.some((a) => a.type === 'titan' && !a.trapped) &&
+              pegasusLocIdx !== idx
+            ) {
+              setPegasusLocIdx(idx);
+              setPegasusTitanUid(null);
+              return;
+            }
+            if (
+              isMegara &&
+              !hasHydrosAtLocation(loc) &&
+              loc.heroes.length > 0 &&
+              megaraLocIdx !== idx
+            ) {
+              setMegaraLocIdx(idx);
+              setMegaraHeroUid(null);
+              return;
+            }
+            if (
+              isHermes &&
+              zeusInRealmLocIdx >= 0 &&
+              !hasHydrosAtLocation(targetPlayer.locations[zeusInRealmLocIdx]) &&
+              hermesLocIdx !== idx
+            ) {
+              setHermesLocIdx(idx);
+              return;
+            }
+            if (isSneezy && loc.items.length > 0 && sneezyLocIdx !== idx) {
+              setSneezyLocIdx(idx);
+              return;
+            }
+            if (
+              isBigDaddy &&
+              (targetPlayer.fortunePile ?? []).length > 0 &&
+              bigDaddyLocIdx !== idx
+            ) {
+              setBigDaddyLocIdx(idx);
+              return;
+            }
+            if (isJuju && getJujuStealableItems(loc).length > 0 && jujuLocIdx !== idx) {
+              setJujuLocIdx(idx);
+              return;
+            }
+            if (isNaveen && loc.heroes.length > 0 && naveenLocIdx !== idx) {
+              setNaveenLocIdx(idx);
+              setNaveenMovesMap({});
+              return;
+            }
+            if (isBasil && getRatiganItemsAtLocation(loc).length > 0 && basilLocIdx !== idx) {
+              setBasilLocIdx(idx);
+              return;
+            }
+            if (
+              isToby &&
+              targetPlayer.locations.some((l) => l.heroes.length > 0) &&
+              tobyLocIdx !== idx
+            ) {
+              setTobyLocIdx(idx);
+              setTobyHeroPick(null);
+              return;
+            }
+            if (isSarabi && loc.allies.some((a) => isScarHyena(a)) && sarabiLocIdx !== idx) {
+              setSarabiLocIdx(idx);
+              return;
+            }
+            if (
+              isNala &&
+              targetPlayer.locations.some((l) => l.heroes.length > 0) &&
+              nalaLocIdx !== idx
+            ) {
+              setNalaLocIdx(idx);
+              setNalaHeroPick(null);
+              return;
+            }
+            if (
+              isGastonLumiere &&
+              targetPlayer.locations.some((l) => l.heroes.length > 0) &&
+              targetPlayer.locations.filter((l) => !l.locked).length >= 2 &&
+              gastonLumiereLocIdx !== idx
+            ) {
+              setGastonLumiereLocIdx(idx);
+              setGastonLumiereHeroPick(null);
+              return;
+            }
+            if (
+              isGastonMrsPotts &&
+              targetPlayer.locations.some(
+                (l) => l.heroes.length > 0 || (l.fateItems ?? []).length > 0
+              ) &&
+              targetPlayer.locations.filter((l) => !l.locked).length >= 2 &&
+              gastonPottsLocIdx !== idx
+            ) {
+              setGastonPottsLocIdx(idx);
+              setGastonPottsMoves({});
+              return;
+            }
+            if (
+              isCruellaCaptain &&
+              loc.allies.some((a) => !a.isWicket) &&
+              [idx - 1, idx + 1].some(
+                (d) =>
+                  d >= 0 &&
+                  d < targetPlayer.locations.length &&
+                  !targetPlayer.locations[d].locked
+              ) &&
+              cruellaCaptainLocIdx !== idx
+            ) {
+              setCruellaCaptainLocIdx(idx);
+              return;
+            }
+            if (
+              isCruellaColonel &&
+              targetPlayer.locations.some((l) => l.heroes.length > 0) &&
+              targetPlayer.locations.filter((l) => !l.locked).length >= 2 &&
+              cruellaColonelLocIdx !== idx
+            ) {
+              setCruellaColonelLocIdx(idx);
+              setCruellaColonelHeroPick(null);
+              return;
+            }
+            if (
+              isCruellaTibbs &&
+              targetPlayer.locations.some(
+                (l, li) => li !== idx && (l.puppyTokens ?? []).length > 0
+              ) &&
+              cruellaTibbsLocIdx !== idx
+            ) {
+              setCruellaTibbsLocIdx(idx);
+              setCruellaTibbsMoves([]);
+              return;
+            }
+            if (
+              isCruellaPerdita &&
+              (targetPlayer.capturedPuppies ?? []).length > 0 &&
+              cruellaPerditaLocIdx !== idx
+            ) {
+              setCruellaPerditaLocIdx(idx);
+              return;
+            }
+            if (
+              isGothelMaximus &&
+              getGothelMaximusTargets(targetPlayer.locations, idx).length > 0 &&
+              targetPlayer.locations.some((l, li) => li !== idx && !l.locked) &&
+              gothelMaximusLocIdx !== idx
+            ) {
+              setGothelMaximusLocIdx(idx);
+              setGothelMaximusAllyUid(null);
+              return;
+            }
+            if (
+              isGothelShorty &&
+              idx === targetPlayer.currentLocation &&
+              targetPlayer.locations.some((l, li) => li !== idx && !l.locked) &&
+              gothelShortyLocIdx !== idx
+            ) {
+              setGothelShortyLocIdx(idx);
+              return;
+            }
+            if (
+              isSynElastigirl &&
+              loc.allies.some((a) => !a.isWicket) &&
+              synElastigirlLocIdx !== idx
+            ) {
+              setSynElastigirlLocIdx(idx);
+              return;
+            }
+            if (
+              isSynDash &&
+              targetPlayer.locations.some(
+                (l, li) => li !== idx && l.heroes.some((h) => canMoveHeroCard(h))
+              ) &&
+              synDashLocIdx !== idx
+            ) {
+              setSynDashLocIdx(idx);
+              return;
+            }
+            const wickets = [...validCheshireWickets];
+            const extras: FateChoiceExtras | undefined = isCheshire
+              ? { targetWicketUids: wickets }
+              : isPrincePhillip
+                ? { discardAllies: princePhillipDiscardAllies }
+                : isFauna
+                  ? { discardDreamlessSleep: faunaDiscardDreamless }
+                  : isGrimsby
+                    ? {
+                        lockTargetLocIdx:
+                          grimsbyLockChoice === null ? undefined : grimsbyLockChoice,
+                      }
+                    : isFlounder
+                      ? { shuffleVillainDiscard: flounderShuffle }
+                      : undefined;
+            resetFateLocal();
+            onConfirmFate(chosenFate.uid, idx, extras);
+          };
+
+          const canDirectPreviewPlace = Boolean(
+            chosenFate &&
+              chosenFate.type === 'hero' &&
+              !isLotsoBonniesToys &&
+              !isGospelTruth &&
+              !isLotsoJessie &&
+              !isLotsoWoody
+          );
 
           return (
             <>
@@ -3341,10 +3717,10 @@ export function InteractionModal({
                     </button>
                   </div>
                 )}
-                <h2 className="font-display text-lg font-bold text-[#F5E7C4]">
+                <h2 className="font-display text-base sm:text-lg font-bold text-[#F5E7C4] leading-tight">
                   Destino contra {targetDef.name}
                 </h2>
-                <p className="text-xs text-[#C7BCCA] mt-0.5">
+                <p className="text-[11.5px] text-[#C7BCCA] mt-0.5 leading-snug">
                   {pending.sleepySecondCardPending
                     ? `Gracias a ${dualFateSourceName}, también puedes jugar esta segunda carta contra ${targetDef.name} o descartarla.`
                     : pending.isAuroraBonus
@@ -3353,102 +3729,124 @@ export function InteractionModal({
                         ? `Revelaste 2 cartas del mazo de Destino de ${targetDef.name}. Elige 1 para jugarla en su Reino y descarta la otra.`
                         : pending.sleepyCanPlayBoth
                           ? `${dualFateSourceName} está activo: primero juega una carta y luego podrás jugar también la segunda.`
-                          : 'Paso 1: Elige 1 de las 2 cartas reveladas del mazo de Destino rival (la otra se descarta). Paso 2: Elige cómo y dónde jugarla en su Reino.'}
+                          : 'Paso 1: Elige 1 de las 2 cartas reveladas (la otra se descarta). Paso 2: Elige cómo y dónde jugarla en su Reino.'}
                 </p>
               </div>
 
-              <div
-                className={`grid grid-cols-1 ${
-                  pending.revealedCards.length > 1 ? 'sm:grid-cols-2 max-w-md' : 'max-w-[220px]'
-                } gap-4 mx-auto`}
-              >
-                {pending.revealedCards.map((fc) => {
-                  const selected = fc.uid === activeFateUid;
-                  return (
-                    <FateCardView
-                      key={fc.uid}
-                      card={fc}
-                      selected={selected}
-                      size="modal"
-                      onClick={() => {
-                        setPickedFateUid(fc.uid);
-                        setSelectedWicketUids([]);
-                        setSelectedFateAllyUid(null);
-                        setSelectedReviveHeroUid(null);
-                        setTinkerBellLocIdx(null);
-                        setStealItemLocIdx(null);
-                        setKingStefanLocIdx(null);
-                        setKingHubertLocIdx(null);
-                        setKingHubertMoves({});
-                        setArielLocIdx(null);
-                        setEricLocIdx(null);
-                        setEricHeroPick(null);
-                        setMaxLocIdx(null);
-                        setScuttleLocIdx(null);
-                        setSebastianLocIdx(null);
-                        setGrimsbyLockChoice(null);
-                        setFlounderShuffle(true);
-                        setHeraLocIdx(null);
-                        setPegasusLocIdx(null);
-                        setPegasusTitanUid(null);
-                        setMegaraLocIdx(null);
-                        setMegaraHeroUid(null);
-                        setHermesLocIdx(null);
-                        setGoDistanceMode('titan');
-                        setGoDistancePickUid(null);
-                        setSneezyLocIdx(null);
-                        setBigDaddyLocIdx(null);
-                        setJujuLocIdx(null);
-                        setNaveenLocIdx(null);
-                        setNaveenMovesMap({});
-                        setGothelMaximusLocIdx(null);
-                        setGothelMaximusAllyUid(null);
-                        setGothelShortyLocIdx(null);
-                        setLtSweetAlly(null);
-                        setLtBibbidiHero(null);
-                        setSynElastigirlLocIdx(null);
-                        setSynDashLocIdx(null);
-                      }}
-                    />
-                  );
-                })}
-              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-[276px_1fr] gap-3 items-start">
+                {/* Left Column: 1–2 Revealed Fate Cards + Selected Card Text */}
+                <div className="space-y-2">
+                  <div
+                    className={`grid ${
+                      pending.revealedCards.length > 1
+                        ? 'grid-cols-2 gap-2.5'
+                        : 'grid-cols-1 max-w-[165px] mx-auto'
+                    }`}
+                  >
+                    {pending.revealedCards.map((fc) => {
+                      const selected = fc.uid === activeFateUid;
+                      return (
+                        <FateCardView
+                          key={fc.uid}
+                          card={fc}
+                          selected={selected}
+                          size="modal"
+                          onClick={() => {
+                            setPickedFateUid(fc.uid);
+                            setSelectedWicketUids([]);
+                            setSelectedFateAllyUid(null);
+                            setSelectedReviveHeroUid(null);
+                            setTinkerBellLocIdx(null);
+                            setStealItemLocIdx(null);
+                            setKingStefanLocIdx(null);
+                            setKingHubertLocIdx(null);
+                            setKingHubertMoves({});
+                            setArielLocIdx(null);
+                            setEricLocIdx(null);
+                            setEricHeroPick(null);
+                            setMaxLocIdx(null);
+                            setScuttleLocIdx(null);
+                            setSebastianLocIdx(null);
+                            setGrimsbyLockChoice(null);
+                            setFlounderShuffle(true);
+                            setHeraLocIdx(null);
+                            setPegasusLocIdx(null);
+                            setPegasusTitanUid(null);
+                            setMegaraLocIdx(null);
+                            setMegaraHeroUid(null);
+                            setHermesLocIdx(null);
+                            setGoDistanceMode('titan');
+                            setGoDistancePickUid(null);
+                            setSneezyLocIdx(null);
+                            setBigDaddyLocIdx(null);
+                            setJujuLocIdx(null);
+                            setNaveenLocIdx(null);
+                            setNaveenMovesMap({});
+                            setGothelMaximusLocIdx(null);
+                            setGothelMaximusAllyUid(null);
+                            setGothelShortyLocIdx(null);
+                            setGastonLumiereLocIdx(null);
+                            setGastonLumiereHeroPick(null);
+                            setGastonPottsLocIdx(null);
+                            setGastonPottsMoves({});
+                            setLtSweetAlly(null);
+                            setLtBibbidiHero(null);
+                            setSynElastigirlLocIdx(null);
+                            setSynDashLocIdx(null);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  {chosenFate && (
+                    <div className="rounded-lg bg-[#130E1C] border border-[#C8A253]/35 px-2.5 py-2 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-bold text-[#F5DC9B]">
+                          {chosenFate.name}
+                        </span>
+                        {chosenFate.strength !== undefined && (
+                          <span className="text-[10px] font-bold px-1.5 py-px rounded bg-[#2B1F14] border border-[#D99B2B]/70 text-[#FDE68A] tabular-nums">
+                            Fuerza {chosenFate.strength}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#D7CCE0] leading-snug">
+                        {chosenFate.description}
+                      </p>
+                    </div>
+                  )}
+                </div>
 
-              {/* Live preview of the rival's Realm board showing all current cards, Heroes, Allies & Items */}
-              <FateRealmPreview
-                targetPlayer={targetPlayer}
-                variant="full"
-                onSelectLocation={
-                  chosenFate &&
-                  (chosenFate.type === 'hero' || chosenFate.effectKey === 'lightning_bolt') &&
-                  !isLotsoBonniesToys &&
-                  !isGospelTruth
-                    ? (idx) => {
-                        resetFateLocal();
-                        onConfirmFate(chosenFate.uid, idx);
-                      }
-                    : undefined
-                }
-                validLocIndices={
-                  chosenFate
-                    ? targetPlayer.locations
-                        .map((loc, idx) => {
-                          const allowSnowWhiteLocked =
-                            chosenFate.effectKey === 'snow_white_hero' && idx === 3;
-                          if (loc.locked && !allowSnowWhiteLocked) return -1;
-                          if (chosenFate.effectKey === 'no_jail' && loc.id === 'pj_jail') return -1;
-                          if (
-                            chosenFate.type === 'hero' &&
-                            !canPlayHeroToLocation(targetPlayer, idx, chosenFate).ok
-                          ) {
-                            return -1;
-                          }
-                          return idx;
-                        })
-                        .filter((idx) => idx >= 0)
-                    : undefined
-                }
-              />
+                {/* Right Column: Live Realm Preview + Destination / Effect Selector */}
+                <div className="space-y-2.5 min-w-0">
+                  <FateRealmPreview
+                    targetPlayer={targetPlayer}
+                    variant="full"
+                    selectedLocIdx={activeExpandedHeroLocIdx}
+                    onSelectLocation={
+                      canDirectPreviewPlace ? handleDefaultFateLocClick : undefined
+                    }
+                    validLocIndices={
+                      chosenFate
+                        ? targetPlayer.locations
+                            .map((loc, idx) => {
+                              const allowSnowWhiteLocked =
+                                chosenFate.effectKey === 'snow_white_hero' && idx === 3;
+                              if (loc.locked && !allowSnowWhiteLocked) return -1;
+                              if (chosenFate.effectKey === 'no_jail' && loc.id === 'pj_jail')
+                                return -1;
+                              if (
+                                chosenFate.type === 'hero' &&
+                                !canPlayHeroToLocation(targetPlayer, idx, chosenFate).ok
+                              ) {
+                                return -1;
+                              }
+                              return idx;
+                            })
+                            .filter((idx) => idx >= 0)
+                        : undefined
+                    }
+                  />
 
               {chosenFate && isLotsoBonniesToys ? (() => {
                 const tokenHeroes = targetPlayer.locations.flatMap((loc, locIdx) =>
@@ -7860,6 +8258,214 @@ export function InteractionModal({
                     );
                   })()}
 
+                  {/* Gaston — Lumière: optionally move 1 Hero to a new location */}
+                  {isGastonLumiere && gastonLumiereLocIdx !== null && (() => {
+                    const lLoc = targetPlayer.locations[gastonLumiereLocIdx];
+                    const existingHeroes = targetPlayer.locations.flatMap((l, lIdx) =>
+                      l.heroes.map((h) => ({ fromLocIdx: lIdx, locName: l.name, hero: h }))
+                    );
+                    return (
+                      <div className="space-y-2 pb-2 border-b border-white/10">
+                        <div className="text-xs font-semibold text-[#F6D79A]">
+                          Lumière en {lLoc.name} — Opcional: mueve 1 Héroe a una nueva locación (si mueves a La Bestia, expulsará a los Aliados del destino):
+                        </div>
+                        {!gastonLumiereHeroPick ? (
+                          <div className="flex flex-wrap gap-2">
+                            {existingHeroes.map((eh) => (
+                              <button
+                                key={`lumiere_h_${eh.hero.uid}`}
+                                type="button"
+                                onClick={() =>
+                                  setGastonLumiereHeroPick({
+                                    fromLocIdx: eh.fromLocIdx,
+                                    heroUid: eh.hero.uid,
+                                    name: eh.hero.name,
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-md text-xs font-bold bg-[#462810] border border-[#E8B86A]/75 text-[#FEF3C7] cursor-pointer"
+                              >
+                                Mover a {eh.hero.name} ({eh.locName})
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const locIdx = gastonLumiereLocIdx;
+                                resetFateLocal();
+                                onConfirmFate(chosenFate.uid, locIdx, {});
+                              }}
+                              className="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[#241C30] border border-white/20 text-[#EAE0CC] cursor-pointer"
+                            >
+                              No mover Héroe
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {targetPlayer.locations.map((destLoc, destIdx) => {
+                              if (destIdx === gastonLumiereHeroPick.fromLocIdx || destLoc.locked) {
+                                return null;
+                              }
+                              return (
+                                <button
+                                  key={`lumiere_dest_${destIdx}`}
+                                  type="button"
+                                  onClick={() => {
+                                    const locIdx = gastonLumiereLocIdx;
+                                    const mv = {
+                                      fromLocIdx: gastonLumiereHeroPick.fromLocIdx,
+                                      heroUid: gastonLumiereHeroPick.heroUid,
+                                      toLocIdx: destIdx,
+                                    };
+                                    resetFateLocal();
+                                    onConfirmFate(chosenFate.uid, locIdx, {
+                                      gastonLumiereMove: mv,
+                                    });
+                                  }}
+                                  className="px-3.5 py-1.5 rounded-md font-display text-xs font-bold bg-[#D4A64A] hover:bg-[#ECC46C] text-[#140F1A] cursor-pointer"
+                                >
+                                  {gastonLumiereHeroPick.name} → {destLoc.name}
+                                </button>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={() => setGastonLumiereHeroPick(null)}
+                              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#241C30] border border-white/20 text-[#EAE0CC] cursor-pointer"
+                            >
+                              Elegir otro Héroe
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Gaston — Sra. Potts y Chip: optionally move any Heroes or Fate Items to new locations */}
+                  {isGastonMrsPotts && gastonPottsLocIdx !== null && (() => {
+                    const pLoc = targetPlayer.locations[gastonPottsLocIdx];
+                    const movablePieces: Array<{
+                      kind: 'hero' | 'fate_item';
+                      fromLocIdx: number;
+                      locName: string;
+                      uid: string;
+                      name: string;
+                    }> = [];
+                    targetPlayer.locations.forEach((l, li) => {
+                      l.heroes.forEach((h) =>
+                        movablePieces.push({
+                          kind: 'hero',
+                          fromLocIdx: li,
+                          locName: l.name,
+                          uid: h.uid,
+                          name: h.name,
+                        })
+                      );
+                      (l.fateItems ?? []).forEach((fi) =>
+                        movablePieces.push({
+                          kind: 'fate_item',
+                          fromLocIdx: li,
+                          locName: l.name,
+                          uid: fi.uid,
+                          name: fi.name,
+                        })
+                      );
+                    });
+                    const chosenList = Object.entries(gastonPottsMoves).map(([cardUid, mv]) => ({
+                      kind: mv.kind,
+                      fromLocIdx: mv.fromLocIdx,
+                      cardUid,
+                      toLocIdx: mv.toLocIdx,
+                    }));
+                    return (
+                      <div className="space-y-2 pb-2 border-b border-white/10">
+                        <div className="text-xs font-semibold text-[#F6D79A]">
+                          Sra. Potts y Chip en {pLoc.name} — Opcional: reubica los Héroes u Objetos de Destino que quieras:
+                        </div>
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto villain-scroll pr-1">
+                          {movablePieces.map((piece) => {
+                            const picked = gastonPottsMoves[piece.uid];
+                            return (
+                              <div
+                                key={`potts_${piece.uid}`}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#1A1324] border border-white/10 px-2.5 py-1.5"
+                              >
+                                <span className="text-xs text-[#FAF2E1] font-medium">
+                                  {piece.name}{' '}
+                                  <span className="text-[10.5px] text-[#A89BB4]">
+                                    ({piece.locName})
+                                  </span>
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setGastonPottsMoves((prev) => {
+                                        const next = { ...prev };
+                                        delete next[piece.uid];
+                                        return next;
+                                      })
+                                    }
+                                    className={`px-2 py-0.5 rounded text-[10.5px] font-semibold cursor-pointer ${
+                                      !picked
+                                        ? 'bg-[#C8A253] text-[#140F1A]'
+                                        : 'bg-[#251D32] text-[#C8BEA9] hover:text-white'
+                                    }`}
+                                  >
+                                    Mantener
+                                  </button>
+                                  {targetPlayer.locations.map((dl, di) => {
+                                    if (di === piece.fromLocIdx || dl.locked) return null;
+                                    const active = picked?.toLocIdx === di;
+                                    return (
+                                      <button
+                                        key={`potts_${piece.uid}_${di}`}
+                                        type="button"
+                                        onClick={() =>
+                                          setGastonPottsMoves((prev) => ({
+                                            ...prev,
+                                            [piece.uid]: {
+                                              kind: piece.kind,
+                                              fromLocIdx: piece.fromLocIdx,
+                                              toLocIdx: di,
+                                            },
+                                          }))
+                                        }
+                                        className={`px-2 py-0.5 rounded text-[10.5px] font-semibold cursor-pointer ${
+                                          active
+                                            ? 'bg-[#E8B86A] text-[#140F1A]'
+                                            : 'bg-[#251D32] text-[#E6D6B8] hover:bg-[#362848]'
+                                        }`}
+                                      >
+                                        → {dl.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const locIdx = gastonPottsLocIdx;
+                              resetFateLocal();
+                              onConfirmFate(chosenFate.uid, locIdx, {
+                                gastonMrsPottsMoves: chosenList,
+                              });
+                            }}
+                            className="px-3.5 py-1.5 rounded-md font-display text-xs font-bold bg-[#D4A64A] hover:bg-[#ECC46C] text-[#140F1A] cursor-pointer"
+                          >
+                            {chosenList.length > 0
+                              ? `Confirmar y mover (${chosenList.length})`
+                              : 'Jugar sin mover'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Cruella Fate 2-step Hero placement panels (Captain, Colonel, Sergeant Tibbs, Perdita) */}
                   {isCruellaCaptain && cruellaCaptainLocIdx !== null && (() => {
                     const cLoc = targetPlayer.locations[cruellaCaptainLocIdx];
@@ -8322,7 +8928,7 @@ export function InteractionModal({
                       );
                     }
                     return (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {targetPlayer.locations.map((loc, idx) => {
                           const topActions = loc.actions.filter((a) => a.position === 'top');
                           const topActionsText =
@@ -8369,6 +8975,8 @@ export function InteractionModal({
                             (isToby && tobyLocIdx === idx) ||
                             (isSarabi && sarabiLocIdx === idx) ||
                             (isNala && nalaLocIdx === idx) ||
+                            (isGastonLumiere && gastonLumiereLocIdx === idx) ||
+                            (isGastonMrsPotts && gastonPottsLocIdx === idx) ||
                             (isCruellaCaptain && cruellaCaptainLocIdx === idx) ||
                             (isCruellaColonel && cruellaColonelLocIdx === idx) ||
                             (isCruellaTibbs && cruellaTibbsLocIdx === idx) ||
@@ -8381,285 +8989,10 @@ export function InteractionModal({
                             <button
                               key={loc.id}
                               type="button"
+                              data-testid={`fate-dest-loc-${idx}`}
                               disabled={disabled}
-                              onClick={() => {
-                                if (
-                                  isStealItemHero &&
-                                  getStealableItemsAtLocation(targetPlayer, idx).length > 0 &&
-                                  stealItemLocIdx !== idx
-                                ) {
-                                  setStealItemLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isTinkerBell &&
-                                  loc.allies.some((a) => !a.isWicket) &&
-                                  tinkerBellLocIdx !== idx
-                                ) {
-                                  setTinkerBellLocIdx(idx);
-                                  return;
-                                }
-                                if (isKingStefan && kingStefanLocIdx !== idx) {
-                                  setKingStefanLocIdx(idx);
-                                  return;
-                                }
-                                if (isKingHubert && kingHubertLocIdx !== idx) {
-                                  const hasAdjAllies = [idx - 1, idx + 1].some(
-                                    (adj) =>
-                                      adj >= 0 &&
-                                      adj < targetPlayer.locations.length &&
-                                      targetPlayer.locations[adj].allies.length > 0
-                                  );
-                                  if (hasAdjAllies) {
-                                    setKingHubertLocIdx(idx);
-                                    setKingHubertMoves({});
-                                    return;
-                                  }
-                                }
-                                if (
-                                  isAriel &&
-                                  getArielMovableItems(targetPlayer, idx).length > 0 &&
-                                  arielLocIdx !== idx
-                                ) {
-                                  setArielLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isMax &&
-                                  idx === targetPlayer.currentLocation &&
-                                  maxLocIdx !== idx
-                                ) {
-                                  setMaxLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isScuttle &&
-                                  scuttleFateItems.length > 0 &&
-                                  scuttleLocIdx !== idx
-                                ) {
-                                  setScuttleLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isSebastian &&
-                                  sebastianContracts.length > 0 &&
-                                  sebastianLocIdx !== idx
-                                ) {
-                                  setSebastianLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isEric &&
-                                  targetPlayer.locations.some(
-                                    (l) => !l.locked && l.heroes.length > 0
-                                  ) &&
-                                  ericLocIdx !== idx
-                                ) {
-                                  setEricLocIdx(idx);
-                                  setEricHeroPick(null);
-                                  return;
-                                }
-                                if (
-                                  isHera &&
-                                  loc.allies.some((a) => a.type === 'titan' && !a.trapped) &&
-                                  heraLocIdx !== idx
-                                ) {
-                                  setHeraLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isPegasus &&
-                                  !hasHerculesAtLocation(loc) &&
-                                  loc.allies.some((a) => a.type === 'titan' && !a.trapped) &&
-                                  pegasusLocIdx !== idx
-                                ) {
-                                  setPegasusLocIdx(idx);
-                                  setPegasusTitanUid(null);
-                                  return;
-                                }
-                                if (
-                                  isMegara &&
-                                  !hasHydrosAtLocation(loc) &&
-                                  loc.heroes.length > 0 &&
-                                  megaraLocIdx !== idx
-                                ) {
-                                  setMegaraLocIdx(idx);
-                                  setMegaraHeroUid(null);
-                                  return;
-                                }
-                                if (
-                                  isHermes &&
-                                  zeusInRealmLocIdx >= 0 &&
-                                  !hasHydrosAtLocation(targetPlayer.locations[zeusInRealmLocIdx]) &&
-                                  hermesLocIdx !== idx
-                                ) {
-                                  setHermesLocIdx(idx);
-                                  return;
-                                }
-                                if (isSneezy && loc.items.length > 0 && sneezyLocIdx !== idx) {
-                                  setSneezyLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isBigDaddy &&
-                                  (targetPlayer.fortunePile ?? []).length > 0 &&
-                                  bigDaddyLocIdx !== idx
-                                ) {
-                                  setBigDaddyLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isJuju &&
-                                  getJujuStealableItems(loc).length > 0 &&
-                                  jujuLocIdx !== idx
-                                ) {
-                                  setJujuLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isNaveen &&
-                                  loc.heroes.length > 0 &&
-                                  naveenLocIdx !== idx
-                                ) {
-                                  setNaveenLocIdx(idx);
-                                  setNaveenMovesMap({});
-                                  return;
-                                }
-                                if (
-                                  isBasil &&
-                                  getRatiganItemsAtLocation(loc).length > 0 &&
-                                  basilLocIdx !== idx
-                                ) {
-                                  setBasilLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isToby &&
-                                  targetPlayer.locations.some((l) => l.heroes.length > 0) &&
-                                  tobyLocIdx !== idx
-                                ) {
-                                  setTobyLocIdx(idx);
-                                  setTobyHeroPick(null);
-                                  return;
-                                }
-                                if (
-                                  isSarabi &&
-                                  loc.allies.some((a) => isScarHyena(a)) &&
-                                  sarabiLocIdx !== idx
-                                ) {
-                                  setSarabiLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isNala &&
-                                  targetPlayer.locations.some((l) => l.heroes.length > 0) &&
-                                  nalaLocIdx !== idx
-                                ) {
-                                  setNalaLocIdx(idx);
-                                  setNalaHeroPick(null);
-                                  return;
-                                }
-                                if (
-                                  isCruellaCaptain &&
-                                  loc.allies.some((a) => !a.isWicket) &&
-                                  [idx - 1, idx + 1].some(
-                                    (d) =>
-                                      d >= 0 &&
-                                      d < targetPlayer.locations.length &&
-                                      !targetPlayer.locations[d].locked
-                                  ) &&
-                                  cruellaCaptainLocIdx !== idx
-                                ) {
-                                  setCruellaCaptainLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isCruellaColonel &&
-                                  targetPlayer.locations.some((l) => l.heroes.length > 0) &&
-                                  targetPlayer.locations.filter((l) => !l.locked).length >= 2 &&
-                                  cruellaColonelLocIdx !== idx
-                                ) {
-                                  setCruellaColonelLocIdx(idx);
-                                  setCruellaColonelHeroPick(null);
-                                  return;
-                                }
-                                if (
-                                  isCruellaTibbs &&
-                                  targetPlayer.locations.some(
-                                    (l, li) => li !== idx && (l.puppyTokens ?? []).length > 0
-                                  ) &&
-                                  cruellaTibbsLocIdx !== idx
-                                ) {
-                                  setCruellaTibbsLocIdx(idx);
-                                  setCruellaTibbsMoves([]);
-                                  return;
-                                }
-                                if (
-                                  isCruellaPerdita &&
-                                  (targetPlayer.capturedPuppies ?? []).length > 0 &&
-                                  cruellaPerditaLocIdx !== idx
-                                ) {
-                                  setCruellaPerditaLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isGothelMaximus &&
-                                  getGothelMaximusTargets(targetPlayer.locations, idx).length > 0 &&
-                                  targetPlayer.locations.some((l, li) => li !== idx && !l.locked) &&
-                                  gothelMaximusLocIdx !== idx
-                                ) {
-                                  setGothelMaximusLocIdx(idx);
-                                  setGothelMaximusAllyUid(null);
-                                  return;
-                                }
-                                if (
-                                  isGothelShorty &&
-                                  idx === targetPlayer.currentLocation &&
-                                  targetPlayer.locations.some((l, li) => li !== idx && !l.locked) &&
-                                  gothelShortyLocIdx !== idx
-                                ) {
-                                  setGothelShortyLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isSynElastigirl &&
-                                  loc.allies.some((a) => !a.isWicket) &&
-                                  synElastigirlLocIdx !== idx
-                                ) {
-                                  setSynElastigirlLocIdx(idx);
-                                  return;
-                                }
-                                if (
-                                  isSynDash &&
-                                  targetPlayer.locations.some(
-                                    (l, li) => li !== idx && l.heroes.some((h) => canMoveHeroCard(h))
-                                  ) &&
-                                  synDashLocIdx !== idx
-                                ) {
-                                  setSynDashLocIdx(idx);
-                                  return;
-                                }
-                                const wickets = [...validCheshireWickets];
-                                const extras: FateChoiceExtras | undefined = isCheshire
-                                  ? { targetWicketUids: wickets }
-                                  : isPrincePhillip
-                                    ? { discardAllies: princePhillipDiscardAllies }
-                                    : isFauna
-                                      ? { discardDreamlessSleep: faunaDiscardDreamless }
-                                      : isGrimsby
-                                        ? {
-                                            lockTargetLocIdx:
-                                              grimsbyLockChoice === null
-                                                ? undefined
-                                                : grimsbyLockChoice,
-                                          }
-                                        : isFlounder
-                                          ? { shuffleVillainDiscard: flounderShuffle }
-                                          : undefined;
-                                resetFateLocal();
-                                onConfirmFate(chosenFate.uid, idx, extras);
-                              }}
-                              className={`p-3 rounded-lg border text-left transition-all ${
+                              onClick={() => handleDefaultFateLocClick(idx)}
+                              className={`p-2 rounded-lg border text-left transition-all ${
                                 disabled
                                   ? 'bg-[#14101A] border-white/10 opacity-40 cursor-not-allowed'
                                   : isExpandedLoc
@@ -8667,27 +9000,27 @@ export function InteractionModal({
                                     : 'bg-[#231B2E] border-[#C8A253]/45 hover:border-[#F0C45A] hover:bg-[#2F243F] cursor-pointer'
                               }`}
                             >
-                              <div className="font-display text-xs font-bold text-[#FAF2E1]">
+                              <div className="font-display text-xs font-bold text-[#FAF2E1] leading-tight">
                                 {loc.name}
                               </div>
                               <div
-                                className={`text-[11px] mt-0.5 ${
+                                className={`text-[10.5px] mt-0.5 leading-snug ${
                                   !heroPlayCheck.ok || noJailBlocked
                                     ? 'text-red-300'
                                     : 'text-[#D7B978]'
                                 }`}
                               >
                                 {noJailBlocked
-                                  ? 'Lady Kluck no puede jugarse en La Cárcel'
+                                  ? 'Lady Kluck no puede jugarse aquí'
                                   : !heroPlayCheck.ok
                                     ? heroPlayCheck.reason
-                                    : `Cubre arriba: ${topActionsText}`}
+                                    : `Arriba: ${topActionsText}`}
                               </div>
-                              <div className="text-[10.5px] text-[#A89BB4] mt-0.5">
-                                Héroes ya aquí: {loc.heroes.length} · Aliados:{' '}
+                              <div className="text-[10px] text-[#A89BB4] mt-0.5">
+                                Héroes: {loc.heroes.length} · Aliados:{' '}
                                 {loc.allies.filter((a) => !a.isWicket).length}
                                 {targetPlayer.villainId === 'maleficent'
-                                  ? ` · Maldiciones: ${loc.curses.length}`
+                                  ? ` · Mald.: ${loc.curses.length}`
                                   : targetPlayer.villainId === 'queen_of_hearts'
                                     ? ` · Arcos: ${loc.allies.filter((a) => a.isWicket).length}`
                                     : ''}
@@ -8700,6 +9033,8 @@ export function InteractionModal({
                   })()}
                 </div>
               ) : null}
+                </div>
+              </div>
             </>
           );
         })()}
@@ -8763,9 +9098,12 @@ export function InteractionModal({
               e.ally.effectKey === 'hydra_return_hand'
           );
 
-          const selectedStr = eligibleAllies
-            .filter((e) => effectiveSelectedAllies.includes(e.ally.uid))
-            .reduce((s, e) => s + e.strength, 0);
+          const selectedEntries = eligibleAllies.filter((e) =>
+            effectiveSelectedAllies.includes(e.ally.uid)
+          );
+          const selectedStr =
+            selectedEntries.reduce((s, e) => s + e.strength, 0) +
+            getNewVillainVanquishBonus(activePlayer, chosenLocIdx, selectedEntries);
           const canConfirm =
             Boolean(chosenHero) &&
             !isDisguised &&
@@ -9046,6 +9384,9 @@ export function InteractionModal({
             });
             loc.items.forEach((i) =>
               pieces.push({ locIdx: idx, locName: loc.name, uid: i.uid, name: i.name, kind: 'Objeto' })
+            );
+            loc.curses.forEach((c) =>
+              pieces.push({ locIdx: idx, locName: loc.name, uid: c.uid, name: c.name, kind: 'Maldición' })
             );
           });
           const activePiece = pieces.find((p) => p.uid === moveSource?.uid) ?? pieces[0];

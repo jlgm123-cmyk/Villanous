@@ -23,6 +23,7 @@ export const NEW_VILLAIN_IDS: ReadonlySet<VillainId> = new Set<VillainId>([
   'sanderson_sisters',
   'shere_khan',
   'tamatoa',
+  'torta_evil_twin',
 ]);
 
 export function isNewVillainId(id: VillainId): boolean {

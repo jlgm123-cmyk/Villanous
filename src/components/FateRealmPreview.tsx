@@ -12,6 +12,7 @@ import {
 } from '../game/engine';
 import type { CardInstance, FateCardInstance, LocationState, PlayerState } from '../game/types';
 import { ASSETS, VILLAINS } from '../game/villains';
+import { SmoothImage } from './SmoothImage';
 import { VillainPawn } from './VillainIcons';
 
 interface FateRealmPreviewProps {
@@ -54,10 +55,9 @@ function MiniCardVisual({
       title={name}
     >
       {img ? (
-        <img
+        <SmoothImage
           src={img}
           alt={name}
-          referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
         />
       ) : (
@@ -152,7 +152,7 @@ export function FateRealmPreview({
             }`}
             title="Buzz Lightyear (Guardián)"
           >
-            <img
+            <SmoothImage
               src={ASSETS.lotsoBuzzTiles.guardian}
               alt="Buzz Guardián"
               className="w-full h-full object-cover"
@@ -223,7 +223,7 @@ export function FateRealmPreview({
             }`}
             title={`Santa Atroz Prisionero (Impostores: ${targetPlayer.oogieImpostorPile?.length ?? 0}/4)`}
           >
-            <img
+            <SmoothImage
               src={ASSETS.oogieSandyClawsTile}
               alt="Santa Atroz"
               className="w-full h-full object-cover"
@@ -242,42 +242,41 @@ export function FateRealmPreview({
   return (
     <div
       data-testid={isCompact ? `fate-preview-compact-${targetPlayer.playerIndex}` : 'fate-target-realm-preview'}
-      className={`rounded-xl border border-[#C8A253]/40 bg-[#100C17]/95 overflow-hidden ${
-        isCompact ? 'p-1.5 space-y-1.5' : 'p-2.5 space-y-2'
+      className={`rounded-xl border border-[#C8A253]/40 light:border-[#B89047]/45 bg-[#100C17]/95 light:bg-[#F3EBDC]/95 overflow-hidden ${
+        isCompact ? 'p-1.5 space-y-1' : 'p-2 space-y-1.5'
       }`}
     >
       {!isCompact && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 min-w-0">
             {def.portraitUrl ? (
-              <img
+              <SmoothImage
                 src={def.portraitUrl}
                 alt={def.name}
-                referrerPolicy="no-referrer"
-                className="w-7 h-7 rounded object-cover bg-[#0B0810] border border-[#C8A253]/55 shrink-0"
+                className="w-6 h-6 rounded object-cover bg-[#0B0810] border border-[#C8A253]/55 shrink-0"
               />
             ) : (
               <VillainPawn villainId={def.id} accent={def.theme.accent} className="w-4 h-5 shrink-0" />
             )}
-            <span className="font-display text-xs font-bold uppercase tracking-wider text-[#F3CA68] truncate">
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-[#F3CA68] light:text-[#7A4D08] truncate">
               {label ?? `Reino de ${def.name}`}
             </span>
           </div>
           {onSelectLocation && (
-            <span className="text-[11px] font-semibold text-[#FDE68A] inline-flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-[#FDE68A] light:text-[#875307] inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" />
-              Toca directamente una locación del tablero
+              Toca una locación del tablero o abajo
             </span>
           )}
         </div>
       )}
 
       {/* Top row: Hero & Fate Item cards hovering above their real board columns */}
-      <div className="grid grid-cols-[15.2%_1fr] gap-0">
+      <div className="preserve-card-theme grid grid-cols-[15.2%_1fr] gap-0">
         <div aria-hidden="true" />
         <div className="grid grid-cols-4 gap-1 px-1">
           {targetPlayer.locations.map((loc, idx) => (
-            <div key={`top-${loc.id}`} className="flex flex-col items-center justify-end min-h-[16px]">
+            <div key={`top-${loc.id}`} className="flex flex-col items-center justify-end min-h-[8px]">
               {renderHeroRow(loc, idx)}
             </div>
           ))}
@@ -285,12 +284,11 @@ export function FateRealmPreview({
       </div>
 
       {/* Real Official Board Image with Interactive 4-Column Overlay + Real Mover */}
-      <div className="relative w-full rounded-lg overflow-hidden border border-[#C8A253]/35 bg-[#120D1A] shadow-lg">
+      <div className="preserve-card-theme relative w-full rounded-lg overflow-hidden border border-[#C8A253]/35 bg-[#120D1A] shadow-lg">
         {boardUrl ? (
-          <img
+          <SmoothImage
             src={boardUrl}
             alt={`Tablero oficial de ${def.name}`}
-            referrerPolicy="no-referrer"
             className="w-full h-auto block select-none"
           />
         ) : (
@@ -368,12 +366,11 @@ export function FateRealmPreview({
                       title={`${def.name} está en ${loc.name}`}
                     >
                       {moverUrl ? (
-                        <img
+                        <SmoothImage
                           src={moverUrl}
                           alt={`Ficha de ${def.name}`}
-                          referrerPolicy="no-referrer"
                           className={`${
-                            isCompact ? 'h-8' : 'h-11 sm:h-12'
+                            isCompact ? 'h-8' : 'h-10 sm:h-11'
                           } ${
                             def.id === 'maleficent'
                               ? 'aspect-square rounded-full overflow-hidden object-cover border border-[#86EFAC]/70 bg-[#100C17]'
@@ -435,7 +432,7 @@ export function FateRealmPreview({
         <div aria-hidden="true" />
         <div className="grid grid-cols-4 gap-1 px-1">
           {targetPlayer.locations.map((loc, idx) => (
-            <div key={`bot-${loc.id}`} className="flex flex-col items-center justify-start min-h-[16px]">
+            <div key={`bot-${loc.id}`} className="flex flex-col items-center justify-start min-h-[8px]">
               {renderBottomRow(loc, idx)}
             </div>
           ))}

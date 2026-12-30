@@ -26,15 +26,15 @@ export function RulesGuideModal({
       role="dialog"
       aria-modal="true"
       aria-label="Guía de Villainous"
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80 light:bg-[#23192D]/50 light:backdrop-blur-xs"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] overflow-y-auto villain-scroll rounded-xl bg-[#181320] border border-[#C8A253]/45 shadow-2xl p-6 space-y-5">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
+      <div className="w-full max-w-3xl max-h-[88vh] overflow-y-auto villain-scroll rounded-xl bg-[#181320] light:bg-[#FCF8F0] border border-[#C8A253]/45 light:border-[#B89047]/55 shadow-2xl p-6 space-y-5">
+        <div className="flex items-start justify-between gap-4 border-b border-white/10 light:border-[#B89047]/30 pb-3">
           <div>
-            <h2 className="font-display text-xl font-bold text-[#FAF2E1]">
+            <h2 className="font-display text-xl font-bold text-[#FAF2E1] light:text-[#22182C]">
               Guía de Villainous
             </h2>
-            <p className="text-xs text-[#BEB3C7] mt-0.5">
+            <p className="text-xs text-[#BEB3C7] light:text-[#5B4C6A] mt-0.5">
               Cómo jugar tu turno y cómo vencer con cada Villano
             </p>
           </div>
@@ -42,7 +42,7 @@ export function RulesGuideModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar guía"
-            className="p-1.5 rounded-md text-[#B8ACBF] hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-md text-[#B8ACBF] light:text-[#5B4C6A] hover:text-white light:hover:text-[#22182C] hover:bg-white/10 light:hover:bg-[#E8DBC0]/70 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -50,25 +50,25 @@ export function RulesGuideModal({
 
         {/* Core Turn Loop */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-lg bg-[#211A2B] border border-[#C8A253]/22">
-            <div className="font-display text-xs font-bold text-[#F0C45A]">1. Mueve tu Ficha</div>
-            <p className="text-xs text-[#CFC5B4] mt-1 leading-relaxed">
+          <div className="p-3.5 rounded-lg bg-[#211A2B] light:bg-[#F3EBDC] border border-[#C8A253]/22 light:border-[#B89047]/35">
+            <div className="font-display text-xs font-bold text-[#F0C45A] light:text-[#875307]">1. Mueve tu Ficha</div>
+            <p className="text-xs text-[#CFC5B4] light:text-[#443554] mt-1 leading-relaxed">
               Al empezar tu turno debes mover tu ficha a una locación diferente y desbloqueada de tu
               Reino.
             </p>
           </div>
-          <div className="p-3.5 rounded-lg bg-[#211A2B] border border-[#C8A253]/22">
-            <div className="font-display text-xs font-bold text-[#F0C45A]">2. Realiza Acciones</div>
-            <p className="text-xs text-[#CFC5B4] mt-1 leading-relaxed">
+          <div className="p-3.5 rounded-lg bg-[#211A2B] light:bg-[#F3EBDC] border border-[#C8A253]/22 light:border-[#B89047]/35">
+            <div className="font-display text-xs font-bold text-[#F0C45A] light:text-[#875307]">2. Realiza Acciones</div>
+            <p className="text-xs text-[#CFC5B4] light:text-[#443554] mt-1 leading-relaxed">
               Usa en cualquier orden las acciones descubiertas de tu locación. Los Héroes jugados
               arriba cubren las 2 acciones superiores hasta ser vencidos.
             </p>
           </div>
-          <div className="p-3.5 rounded-lg bg-[#211A2B] border border-[#C8A253]/22">
-            <div className="font-display text-xs font-bold text-[#F0C45A]">
+          <div className="p-3.5 rounded-lg bg-[#211A2B] light:bg-[#F3EBDC] border border-[#C8A253]/22 light:border-[#B89047]/35">
+            <div className="font-display text-xs font-bold text-[#F0C45A] light:text-[#875307]">
               3. Roba hasta 4 Cartas
             </div>
-            <p className="text-xs text-[#CFC5B4] mt-1 leading-relaxed">
+            <p className="text-xs text-[#CFC5B4] light:text-[#443554] mt-1 leading-relaxed">
               Al pulsar Finalizar Turno, tu mano se recarga automáticamente hasta 4 cartas y comienza
               el turno del siguiente Villano.
             </p>
@@ -76,16 +76,16 @@ export function RulesGuideModal({
         </div>
 
         {/* Official Starting Power Rule (2-6 Players) */}
-        <div className="rounded-lg bg-[#1E1729] border border-[#C8A253]/28 px-4 py-3 text-xs text-[#D6CCB8] leading-relaxed">
-          <span className="font-display font-bold text-[#F0C45A]">Poder inicial oficial (2 a 6 jugadores): </span>
-          El 1.er jugador comienza con <strong className="text-[#FAF2E1]">0 de Poder</strong>, el 2.º
-          jugador con <strong className="text-[#FAF2E1]">1 de Poder</strong>, el 3.er y 4.º jugador
-          con <strong className="text-[#FAF2E1]">2 de Poder</strong>, y el 5.º y 6.º jugador con{' '}
-          <strong className="text-[#FAF2E1]">3 de Poder</strong> para equilibrar el orden de turno.
+        <div className="rounded-lg bg-[#1E1729] light:bg-[#EFE6D4] border border-[#C8A253]/28 light:border-[#B89047]/40 px-4 py-3 text-xs text-[#D6CCB8] light:text-[#443554] leading-relaxed">
+          <span className="font-display font-bold text-[#F0C45A] light:text-[#875307]">Poder inicial oficial (2 a 6 jugadores): </span>
+          El 1.er jugador comienza con <strong className="text-[#FAF2E1] light:text-[#22182C]">0 de Poder</strong>, el 2.º
+          jugador con <strong className="text-[#FAF2E1] light:text-[#22182C]">1 de Poder</strong>, el 3.er y 4.º jugador
+          con <strong className="text-[#FAF2E1] light:text-[#22182C]">2 de Poder</strong>, y el 5.º y 6.º jugador con{' '}
+          <strong className="text-[#FAF2E1] light:text-[#22182C]">3 de Poder</strong> para equilibrar el orden de turno.
         </div>
 
         {/* Focused Villain Tips */}
-        <div className="rounded-lg bg-[#221B2E] border border-[#C8A253]/35 p-4 space-y-2">
+        <div className="rounded-lg bg-[#221B2E] light:bg-[#F5EDE0] border border-[#C8A253]/35 light:border-[#B89047]/45 p-4 space-y-2">
           <div className="flex items-center gap-3">
             {focusDef.portraitUrl ? (
               <img
@@ -100,14 +100,14 @@ export function RulesGuideModal({
               </div>
             )}
             <div>
-              <div className="text-xs text-[#D4A64A] font-medium">Consejos para tu Villano</div>
-              <div className="font-display text-base font-bold text-[#FAF2E1]">
+              <div className="text-xs text-[#D4A64A] light:text-[#875307] font-semibold">Consejos para tu Villano</div>
+              <div className="font-display text-base font-bold text-[#FAF2E1] light:text-[#22182C]">
                 {focusDef.name} — {focusDef.title}
               </div>
-              <div className="text-xs text-[#DED3BF]">{focusDef.objectiveShort}</div>
+              <div className="text-xs text-[#DED3BF] light:text-[#443554]">{focusDef.objectiveShort}</div>
             </div>
           </div>
-          <ul className="list-disc list-inside space-y-1 text-xs text-[#CFC5B4] pt-1">
+          <ul className="list-disc list-inside space-y-1 text-xs text-[#CFC5B4] light:text-[#443554] pt-1">
             {focusDef.strategyTips.map((tip, i) => (
               <li key={i}>{tip}</li>
             ))}
@@ -116,19 +116,19 @@ export function RulesGuideModal({
 
         {/* All Villains Reference */}
         <div className="space-y-2">
-          <h3 className="font-display text-sm font-semibold text-[#E8D5AE]">
+          <h3 className="font-display text-sm font-semibold text-[#E8D5AE] light:text-[#3A2B4C]">
             Objetivos de los {VILLAIN_LIST.length} Villanos
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {VILLAIN_LIST.map((v) => (
               <div
                 key={v.id}
-                className="p-3 rounded-lg bg-[#1D1727] border border-white/10 space-y-1"
+                className="p-3 rounded-lg bg-[#1D1727] light:bg-[#F3EBDC] border border-white/10 light:border-[#B89047]/30 space-y-1"
               >
-                <div className="font-display text-xs font-bold" style={{ color: v.theme.accentBright }}>
+                <div className="font-display text-xs font-bold light:!text-[#7A4D08]" style={{ color: v.theme.accentBright }}>
                   {v.name}
                 </div>
-                <p className="text-xs text-[#CCC1D4] leading-snug">{v.objectiveShort}</p>
+                <p className="text-xs text-[#CCC1D4] light:text-[#443554] leading-snug">{v.objectiveShort}</p>
               </div>
             ))}
           </div>
@@ -138,7 +138,7 @@ export function RulesGuideModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer"
+            className="px-5 py-2.5 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer shadow-sm"
           >
             Entendido
           </button>
@@ -179,7 +179,7 @@ export function CardInspectModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Detalle de ${cardName}`}
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80 light:bg-[#23192D]/55 light:backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -208,20 +208,20 @@ export function CardInspectModal({
             )}
           </div>
 
-          <div className="flex-1 w-full rounded-xl bg-[#181322]/95 border border-[#C8A253]/40 p-4 flex flex-col justify-between gap-3 text-left shadow-xl">
+          <div className="flex-1 w-full rounded-xl bg-[#181322]/95 light:bg-[#FCF8F0]/98 border border-[#C8A253]/40 light:border-[#B89047]/55 p-4 flex flex-col justify-between gap-3 text-left shadow-xl">
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-[10px] font-display font-bold uppercase tracking-[0.16em] text-[#D4A64A]">
+                  <div className="text-[10px] font-display font-bold uppercase tracking-[0.16em] text-[#D4A64A] light:text-[#875307]">
                     {payload.kind === 'fate' ? 'Carta de Destino' : 'Carta de Villano'}
                   </div>
-                  <h3 className="font-display text-lg font-bold uppercase tracking-wide text-[#FAF2E1] leading-tight mt-0.5">
+                  <h3 className="font-display text-lg font-bold uppercase tracking-wide text-[#FAF2E1] light:text-[#22182C] leading-tight mt-0.5">
                     {cardName}
                   </h3>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {payload.kind === 'villain' && (
-                    <span className="px-2 py-0.5 rounded bg-[#261D33] border border-[#E6BD63]/50 text-[#F8DC8E] text-[11px] font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded bg-[#261D33] light:bg-[#F3E9D2] border border-[#E6BD63]/50 light:border-[#B89047]/55 text-[#F8DC8E] light:text-[#7A4D08] text-[11px] font-bold tabular-nums">
                       Coste:{' '}
                       {payload.card.variableCost
                         ? '?'
@@ -229,19 +229,19 @@ export function CardInspectModal({
                     </span>
                   )}
                   {(payload.effectiveStrength ?? payload.card.strength) !== undefined && (
-                    <span className="px-2 py-0.5 rounded bg-[#261D33] border border-white/20 text-[#FAF2E1] text-[11px] font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded bg-[#261D33] light:bg-[#EFE6D4] border border-white/20 light:border-[#B89047]/40 text-[#FAF2E1] light:text-[#22182C] text-[11px] font-bold tabular-nums">
                       Fuerza: {payload.effectiveStrength ?? payload.card.strength}
                     </span>
                   )}
                 </div>
               </div>
 
-              <p className="text-xs sm:text-[13px] text-[#DED4C1] leading-relaxed">
+              <p className="text-xs sm:text-[13px] text-[#DED4C1] light:text-[#3B2E48] leading-relaxed">
                 {payload.card.description}
               </p>
 
               {payload.kind === 'villain' && payload.card.type === 'condition' && (
-                <p className="text-[11px] text-[#F5D687] bg-[#241A0B]/90 border border-[#E6BD63]/40 rounded-md px-2.5 py-1.5 leading-snug">
+                <p className="text-[11px] text-[#F5D687] light:text-[#7A4D08] bg-[#241A0B]/90 light:bg-[#F7ECD4] border border-[#E6BD63]/40 light:border-[#B89047]/50 rounded-md px-2.5 py-1.5 leading-snug">
                   Carta de Condición reactiva: se juega automáticamente durante el turno rival
                   cuando se cumple su requisito.
                 </p>
@@ -250,7 +250,7 @@ export function CardInspectModal({
               {payload.kind === 'villain' && !payload.canQuickPlay && payload.cantPlayReason && (
                 <div
                   role="status"
-                  className="text-xs text-[#FCD38D] bg-[#2D1A12]/95 border border-[#E89B4C]/55 rounded-md px-3 py-2 leading-snug font-medium"
+                  className="text-xs text-[#FCD38D] light:text-[#9A3412] bg-[#2D1A12]/95 light:bg-[#FEF2E4] border border-[#E89B4C]/55 light:border-[#D97706]/50 rounded-md px-3 py-2 leading-snug font-medium"
                 >
                   No se puede jugar ahora: {payload.cantPlayReason}
                 </div>
@@ -258,11 +258,11 @@ export function CardInspectModal({
             </div>
 
             {/* Action Bar */}
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10 light:border-[#B89047]/30">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-md text-xs font-semibold text-[#E5DAC5] bg-[#221B2E] border border-white/15 hover:border-[#C8A253]/60 cursor-pointer"
+                className="px-4 py-2 rounded-md text-xs font-semibold text-[#E5DAC5] light:text-[#2D203B] bg-[#221B2E] light:bg-[#EFE5D1] border border-white/15 light:border-[#B89047]/40 hover:border-[#C8A253]/60 light:hover:bg-[#E7D8BA] cursor-pointer"
               >
                 Cerrar
               </button>
@@ -408,19 +408,19 @@ export function DeckGalleryModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Cartas y descartes ${deVillano(def.name)}`}
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80 light:bg-[#23192D]/50 light:backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-xl bg-[#181320] border border-[#C8A253]/45 shadow-2xl overflow-hidden"
+        className="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-xl bg-[#181320] light:bg-[#FCF8F0] border border-[#C8A253]/45 light:border-[#B89047]/55 shadow-2xl overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/10">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/10 light:border-[#B89047]/30">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#FAF2E1]">
+            <h2 className="font-display text-lg font-bold text-[#FAF2E1] light:text-[#22182C]">
               Cartas {deVillano(def.name)}
             </h2>
-            <p className="text-xs text-[#BEB3C7] mt-0.5">
+            <p className="text-xs text-[#BEB3C7] light:text-[#5B4C6A] mt-0.5">
               {player.villainId === 'yzma'
                 ? `Mazos de Destino (${getYzmaTotalFateDeckCards(player)} restantes: ${getYzmaFateDecks(player)
                     .map((d, i) => `${player.locations[i]?.name ?? i + 1}: ${d.length}`)
@@ -439,21 +439,21 @@ export function DeckGalleryModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="p-1.5 rounded-md text-[#B8ACBF] hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-md text-[#B8ACBF] light:text-[#5B4C6A] hover:text-white light:hover:text-[#22182C] hover:bg-white/10 light:hover:bg-[#E8DBC0]/70 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Clean Tab Bar */}
-        <div className="flex flex-wrap gap-1.5 px-5 py-2.5 bg-[#130F1A] border-b border-white/10">
+        <div className="flex flex-wrap gap-1.5 px-5 py-2.5 bg-[#130F1A] light:bg-[#EFE6D4] border-b border-white/10 light:border-[#B89047]/30">
           <button
             type="button"
             onClick={() => setTab('fate_catalog')}
             className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
               tab === 'fate_catalog'
-                ? 'bg-[#D4A64A] text-[#140F1A]'
-                : 'bg-[#221B2E] text-[#D7CCB8] hover:text-white'
+                ? 'bg-[#D4A64A] text-[#140F1A] shadow-xs'
+                : 'bg-[#221B2E] light:bg-[#FCF8F0] text-[#D7CCB8] light:text-[#443554] light:border light:border-[#B89047]/30 hover:text-white light:hover:text-[#22182C]'
             }`}
           >
             Cartas de Destino ({catalogFateCards.length} únicas · {totalFateCopies} en mazo)
@@ -463,8 +463,8 @@ export function DeckGalleryModal({
             onClick={() => setTab('fate_discard')}
             className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
               tab === 'fate_discard'
-                ? 'bg-[#D4A64A] text-[#140F1A]'
-                : 'bg-[#221B2E] text-[#D7CCB8] hover:text-white'
+                ? 'bg-[#D4A64A] text-[#140F1A] shadow-xs'
+                : 'bg-[#221B2E] light:bg-[#FCF8F0] text-[#D7CCB8] light:text-[#443554] light:border light:border-[#B89047]/30 hover:text-white light:hover:text-[#22182C]'
             }`}
           >
             Descarte de Destino ({player.fateDiscard.length})
@@ -474,8 +474,8 @@ export function DeckGalleryModal({
             onClick={() => setTab('villain_discard')}
             className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
               tab === 'villain_discard'
-                ? 'bg-[#D4A64A] text-[#140F1A]'
-                : 'bg-[#221B2E] text-[#D7CCB8] hover:text-white'
+                ? 'bg-[#D4A64A] text-[#140F1A] shadow-xs'
+                : 'bg-[#221B2E] light:bg-[#FCF8F0] text-[#D7CCB8] light:text-[#443554] light:border light:border-[#B89047]/30 hover:text-white light:hover:text-[#22182C]'
             }`}
           >
             Descarte de Villano ({player.villainDiscard.length})
@@ -487,7 +487,7 @@ export function DeckGalleryModal({
               className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
                 tab === 'fortune_pile'
                   ? 'bg-[#D946EF] text-[#180716]'
-                  : 'bg-[#2B122A] text-[#F0ABFC] border border-[#E879F9]/35 hover:text-white'
+                  : 'bg-[#2B122A] light:bg-[#FAE8FF] text-[#F0ABFC] light:text-[#86198F] border border-[#E879F9]/35 light:border-[#C026D3]/40 hover:text-white light:hover:text-[#581C87]'
               }`}
             >
               Pila de Fortuna ({fortunePile.length})
@@ -500,7 +500,7 @@ export function DeckGalleryModal({
               className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
                 tab === 'succession_pile'
                   ? 'bg-[#D97736] text-[#1D0B04]'
-                  : 'bg-[#33140B] text-[#FBC07A] border border-[#F59E42]/40 hover:text-white'
+                  : 'bg-[#33140B] light:bg-[#FFEDD5] text-[#FBC07A] light:text-[#9A3412] border border-[#F59E42]/40 light:border-[#EA580C]/40 hover:text-white light:hover:text-[#7C2D12]'
               }`}
             >
               Pila de Sucesión ({getScarSuccessionStrength(player)}/15)
@@ -513,8 +513,8 @@ export function DeckGalleryModal({
               onClick={() => setTab('merlin_deck')}
               className={`px-3 py-1.5 rounded-md font-display text-xs font-bold transition-colors cursor-pointer ${
                 tab === 'merlin_deck'
-                  ? 'bg-[#3B82F6] text-[#0A1324]'
-                  : 'bg-[#10203E] text-[#93C5FD] border border-[#60A5FA]/45 hover:text-white'
+                  ? 'bg-[#3B82F6] text-white'
+                  : 'bg-[#10203E] light:bg-[#DBEAFE] text-[#93C5FD] light:text-[#1E40AF] border border-[#60A5FA]/45 light:border-[#3B82F6]/45 hover:text-white light:hover:text-[#1E3A8A]'
               }`}
             >
               Transformaciones de Merlín ({(player.merlinDiscard ?? []).length}/7 vencidas)
@@ -525,7 +525,7 @@ export function DeckGalleryModal({
         <div className="flex-1 overflow-y-auto villain-scroll p-5">
           {tab === 'fate_catalog' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#C6BBA8]">
+              <p className="text-xs text-[#C6BBA8] light:text-[#5B4C6A]">
                 Referencia completa del mazo de Destino {deVillano(def.name)} (sin revelar el orden
                 actual del mazo). Pulsa cualquier carta para ampliarla.
               </p>
@@ -567,7 +567,7 @@ export function DeckGalleryModal({
           {tab === 'fate_discard' && (
             <>
               {player.fateDiscard.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#9D92AA]">
+                <div className="py-12 text-center text-xs text-[#9D92AA] light:text-[#665573]">
                   Todavía no hay cartas en el descarte de Destino {deVillano(def.name)}.
                 </div>
               ) : (
@@ -588,7 +588,7 @@ export function DeckGalleryModal({
           {tab === 'villain_discard' && (
             <>
               {player.villainDiscard.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#9D92AA]">
+                <div className="py-12 text-center text-xs text-[#9D92AA] light:text-[#665573]">
                   Todavía no hay cartas en el descarte {deVillano(def.name)}.
                 </div>
               ) : (
@@ -615,15 +615,15 @@ export function DeckGalleryModal({
 
           {tab === 'fortune_pile' && player.villainId === 'dr_facilier' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#E5C5F0]">
+              <p className="text-xs text-[#E5C5F0] light:text-[#6B21A8]">
                 La Pila de Fortuna se baraja antes de revelar cartas con{' '}
-                <strong className="text-[#FAF2E1]">Las Cartas lo Dirán</strong>.{' '}
+                <strong className="text-[#FAF2E1] light:text-[#22182C]">Las Cartas lo Dirán</strong>.{' '}
                 {fortunePile.some((c) => c.defId === 'df_rule_new_orleans')
                   ? '¡Gobernar Nueva Orleans está dentro de la Pila de Fortuna!'
                   : 'Gobernar Nueva Orleans aún no ha entrado en la Pila de Fortuna.'}
               </p>
               {fortunePile.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#9D92AA]">
+                <div className="py-12 text-center text-xs text-[#9D92AA] light:text-[#665573]">
                   La Pila de Fortuna está vacía actualmente.
                 </div>
               ) : (
@@ -650,9 +650,9 @@ export function DeckGalleryModal({
 
           {tab === 'succession_pile' && player.villainId === 'scar' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#F5C59A]">
+              <p className="text-xs text-[#F5C59A] light:text-[#9A3412]">
                 Fuerza impresa total:{' '}
-                <strong className="text-[#FDE6B8] tabular-nums">
+                <strong className="text-[#FDE6B8] light:text-[#22182C] tabular-nums">
                   {getScarSuccessionStrength(player)}/15
                 </strong>{' '}
                 ·{' '}
@@ -661,7 +661,7 @@ export function DeckGalleryModal({
                   : 'Primero debes derrotar a Mufasa para desbloquear la Pila de Sucesión.'}
               </p>
               {successionPile.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#9D92AA]">
+                <div className="py-12 text-center text-xs text-[#9D92AA] light:text-[#665573]">
                   La Pila de Sucesión está vacía actualmente.
                 </div>
               ) : (
@@ -681,9 +681,9 @@ export function DeckGalleryModal({
 
           {tab === 'merlin_deck' && player.villainId === 'madam_mim' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#BFDBFE]">
+              <p className="text-xs text-[#BFDBFE] light:text-[#1E40AF]">
                 Madam Mim tiene un mazo separado de{' '}
-                <strong className="text-[#FAF2E1]">7 Transformaciones de Merlín</strong> (sin revelar el orden del mazo). Derrota las 7 para ganar al instante.
+                <strong className="text-[#FAF2E1] light:text-[#22182C]">7 Transformaciones de Merlín</strong> (sin revelar el orden del mazo). Derrota las 7 para ganar al instante.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
                 {merlinDefs.map((mDef) => {
@@ -755,20 +755,20 @@ export function OpponentFateRevealModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Destino jugado: ${card.name}`}
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80 light:bg-[#23192D]/50 light:backdrop-blur-xs"
       onClick={onDismiss}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[340px] rounded-xl bg-[#1A1423] border border-[#E6BD63]/60 shadow-2xl p-5 flex flex-col items-center gap-3.5 text-center"
+        className="w-full max-w-[340px] rounded-xl bg-[#1A1423] light:bg-[#FCF8F0] border border-[#E6BD63]/60 light:border-[#B89047]/60 shadow-2xl p-5 flex flex-col items-center gap-3.5 text-center"
       >
         <div>
-          <div className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-[#F0C45A]">
+          <div className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-[#F0C45A] light:text-[#875307]">
             ¡Destino en tu Reino!
           </div>
-          <p className="text-xs text-[#DED3BE] mt-1 leading-snug">
-            <strong className="text-[#FAF2E1]">{actorName}</strong> jugó{' '}
-            <strong className="text-[#F8DC8E]">{card.name}</strong>
+          <p className="text-xs text-[#DED3BE] light:text-[#443554] mt-1 leading-snug">
+            <strong className="text-[#FAF2E1] light:text-[#22182C]">{actorName}</strong> jugó{' '}
+            <strong className="text-[#F8DC8E] light:text-[#7A4D08]">{card.name}</strong>
           </p>
         </div>
 
@@ -776,7 +776,7 @@ export function OpponentFateRevealModal({
           <FateCardView card={card} size="inspect" />
         </div>
 
-        <p className="text-xs text-[#C7BCCA] leading-relaxed">{summary}</p>
+        <p className="text-xs text-[#C7BCCA] light:text-[#4E3F5E] leading-relaxed">{summary}</p>
 
         <button
           type="button"
@@ -794,22 +794,24 @@ export function PauseModal({
   onResume,
   onRestart,
   onReturnTitle,
+  canRestart = true,
 }: {
   onResume: () => void;
   onRestart: () => void;
   onReturnTitle: () => void;
+  canRestart?: boolean;
 }) {
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Juego en Pausa"
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/80 light:bg-[#23192D]/50 light:backdrop-blur-xs"
     >
-      <div className="w-full max-w-sm rounded-xl bg-[#191422] border border-[#C8A253]/50 shadow-2xl p-6 text-center space-y-5">
+      <div className="w-full max-w-sm rounded-xl bg-[#191422] light:bg-[#FCF8F0] border border-[#C8A253]/50 light:border-[#B89047]/60 shadow-2xl p-6 text-center space-y-5">
         <div>
-          <h2 className="font-display text-2xl font-bold text-[#FAF2E1]">Partida en Pausa</h2>
-          <p className="text-xs text-[#B8ACBF] mt-1">
+          <h2 className="font-display text-2xl font-bold text-[#FAF2E1] light:text-[#22182C]">Partida en Pausa</h2>
+          <p className="text-xs text-[#B8ACBF] light:text-[#5B4C6A] mt-1">
             Tu progreso actual se mantiene intacto mientras decides.
           </p>
         </div>
@@ -818,21 +820,23 @@ export function PauseModal({
           <button
             type="button"
             onClick={onResume}
-            className="w-full py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer"
+            className="w-full py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer shadow-sm"
           >
             Reanudar
           </button>
-          <button
-            type="button"
-            onClick={onRestart}
-            className="w-full py-2.5 rounded-md text-xs font-semibold text-[#EFE4CB] bg-[#251E32] border border-[#C8A253]/30 hover:border-[#C8A253]/70 cursor-pointer"
-          >
-            Reiniciar Partida
-          </button>
+          {canRestart && (
+            <button
+              type="button"
+              onClick={onRestart}
+              className="w-full py-2.5 rounded-md text-xs font-semibold text-[#EFE4CB] light:text-[#2D203B] bg-[#251E32] light:bg-[#EFE5D1] border border-[#C8A253]/30 light:border-[#B89047]/45 hover:border-[#C8A253]/70 light:hover:bg-[#E7D8BA] cursor-pointer"
+            >
+              Reiniciar Partida
+            </button>
+          )}
           <button
             type="button"
             onClick={onReturnTitle}
-            className="w-full py-2.5 rounded-md text-xs font-medium text-[#B8ACBF] hover:text-white cursor-pointer"
+            className="w-full py-2.5 rounded-md text-xs font-medium text-[#B8ACBF] light:text-[#5B4C6A] hover:text-white light:hover:text-[#22182C] cursor-pointer"
           >
             Volver al Menú Principal
           </button>
@@ -858,9 +862,9 @@ export function LocalHandoffModal({
       role="dialog"
       aria-modal="true"
       aria-label="Cambio de turno"
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#0D0A12]/95"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#0D0A12]/95 light:bg-[#EDE4D2]/94 light:backdrop-blur-md"
     >
-      <div className="w-full max-w-md rounded-xl bg-[#1A1424] border border-[#C8A253]/50 p-6 text-center space-y-4 shadow-2xl">
+      <div className="w-full max-w-md rounded-xl bg-[#1A1424] light:bg-[#FCF8F0] border border-[#C8A253]/50 light:border-[#B89047]/60 p-6 text-center space-y-4 shadow-2xl">
         <div className="relative h-36 flex items-center justify-center">
           <img
             src={cardBack}
@@ -884,16 +888,16 @@ export function LocalHandoffModal({
           />
         </div>
         <div>
-          <div className="text-xs text-[#D4A64A]">Siguiente turno</div>
-          <h2 className="font-display text-xl font-bold text-[#FAF2E1] mt-1">{nextPlayerName}</h2>
-          <p className="text-xs text-[#BEB3C7] mt-1">
+          <div className="text-xs text-[#D4A64A] light:text-[#875307] font-semibold">Siguiente turno</div>
+          <h2 className="font-display text-xl font-bold text-[#FAF2E1] light:text-[#22182C] mt-1">{nextPlayerName}</h2>
+          <p className="text-xs text-[#BEB3C7] light:text-[#5B4C6A] mt-1">
             Pasa el control al siguiente jugador antes de revelar su mano.
           </p>
         </div>
         <button
           type="button"
           onClick={onReady}
-          className="w-full py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer"
+          className="w-full py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer shadow-sm"
         >
           Mostrar mi Reino y Mano
         </button>
@@ -906,77 +910,100 @@ export function GameOverModal({
   game,
   onPlayAgain,
   onReturnTitle,
+  onlineMySeatIndex = null,
+  canPlayAgain = true,
 }: {
   game: GameState;
   onPlayAgain: () => void;
   onReturnTitle: () => void;
+  onlineMySeatIndex?: number | null;
+  canPlayAgain?: boolean;
 }) {
   const winnerIdx = game.winnerIndex ?? 0;
   const winner = game.players[winnerIdx];
   const winnerDef = VILLAINS[winner.villainId];
-  const humanWon = !winner.isAi;
+  const isOnline = onlineMySeatIndex !== null && onlineMySeatIndex !== undefined;
+  const humanCount = game.players.filter((p) => !p.isAi).length;
+  const isLocalMultiHuman = !isOnline && humanCount > 1;
+  const localVictory = isOnline ? winnerIdx === onlineMySeatIndex : !winner.isAi;
+  const headerLabel = isOnline
+    ? localVictory
+      ? 'Victoria Siniestra'
+      : 'Derrota en el Reino'
+    : isLocalMultiHuman
+      ? `¡Victoria de ${winner.name}!`
+      : localVictory
+        ? 'Victoria Siniestra'
+        : 'Derrota en el Reino';
+  const showTrophy = isLocalMultiHuman || localVictory;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Fin de la partida"
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/82"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/82 light:bg-[#23192D]/55 light:backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg rounded-xl bg-[#181321] border-2 border-[#D4A64A]/70 shadow-2xl p-6 text-center space-y-5">
+      <div className="w-full max-w-lg rounded-xl bg-[#181321] light:bg-[#FCF8F0] border-2 border-[#D4A64A]/70 light:border-[#B89047]/70 shadow-2xl p-6 text-center space-y-5">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-[#D4A64A]/20 border border-[#E8BE63] flex items-center justify-center text-[#F3CA68]">
-            {humanWon ? <Trophy className="w-6 h-6" /> : <Crown className="w-6 h-6" />}
+          <div className="w-12 h-12 rounded-full bg-[#D4A64A]/20 light:bg-[#F5E7C4] border border-[#E8BE63] light:border-[#B89047] flex items-center justify-center text-[#F3CA68] light:text-[#875307]">
+            {showTrophy ? <Trophy className="w-6 h-6" /> : <Crown className="w-6 h-6" />}
           </div>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-widest text-[#D4A64A]">
-              {humanWon ? 'Victoria Siniestra' : 'Derrota en el Reino'}
+            <div className="text-xs font-semibold uppercase tracking-widest text-[#D4A64A] light:text-[#875307]">
+              {headerLabel}
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#FAF2E1] mt-1">
+            <h2 className="font-display text-2xl font-bold text-[#FAF2E1] light:text-[#22182C] mt-1">
               {winnerDef.name} gana la partida
             </h2>
           </div>
-          <p className="text-sm text-[#D6CBB8] leading-relaxed max-w-md">{game.victoryReason}</p>
+          <p className="text-sm text-[#D6CBB8] light:text-[#443554] leading-relaxed max-w-md">{game.victoryReason}</p>
         </div>
 
         {/* 3 Tabular Mastery Metrics */}
         <div className="grid grid-cols-3 gap-2.5 pt-1">
-          <div className="p-3 rounded-lg bg-[#221B2E] border border-white/10">
-            <div className="text-[10.5px] text-[#A89BB4]">Turnos</div>
-            <div className="font-display text-xl font-bold text-[#FAF2E1] tabular-nums mt-0.5">
+          <div className="p-3 rounded-lg bg-[#221B2E] light:bg-[#F3EBDC] border border-white/10 light:border-[#B89047]/35">
+            <div className="text-[10.5px] text-[#A89BB4] light:text-[#5B4C6A]">Turnos</div>
+            <div className="font-display text-xl font-bold text-[#FAF2E1] light:text-[#22182C] tabular-nums mt-0.5">
               {game.turnNumber}
             </div>
           </div>
-          <div className="p-3 rounded-lg bg-[#221B2E] border border-white/10">
-            <div className="text-[10.5px] text-[#A89BB4]">Cartas jugadas</div>
-            <div className="font-display text-xl font-bold text-[#F3CA68] tabular-nums mt-0.5">
+          <div className="p-3 rounded-lg bg-[#221B2E] light:bg-[#F3EBDC] border border-white/10 light:border-[#B89047]/35">
+            <div className="text-[10.5px] text-[#A89BB4] light:text-[#5B4C6A]">Cartas jugadas</div>
+            <div className="font-display text-xl font-bold text-[#F3CA68] light:text-[#875307] tabular-nums mt-0.5">
               {game.stats.cardsPlayed[winnerIdx]}
             </div>
           </div>
-          <div className="p-3 rounded-lg bg-[#221B2E] border border-white/10">
-            <div className="text-[10.5px] text-[#A89BB4]">Héroes vencidos</div>
-            <div className="font-display text-xl font-bold text-[#FAF2E1] tabular-nums mt-0.5">
+          <div className="p-3 rounded-lg bg-[#221B2E] light:bg-[#F3EBDC] border border-white/10 light:border-[#B89047]/35">
+            <div className="text-[10.5px] text-[#A89BB4] light:text-[#5B4C6A]">Héroes vencidos</div>
+            <div className="font-display text-xl font-bold text-[#FAF2E1] light:text-[#22182C] tabular-nums mt-0.5">
               {game.stats.heroesVanquished[winnerIdx]}
             </div>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-          <button
-            type="button"
-            data-start="true"
-            onClick={onPlayAgain}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Jugar de Nuevo
-          </button>
+          {canPlayAgain ? (
+            <button
+              type="button"
+              data-start="true"
+              onClick={onPlayAgain}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer shadow-sm"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Jugar de Nuevo
+            </button>
+          ) : (
+            <span className="text-xs text-[#BEB3C7] light:text-[#5B4C6A] px-3 py-2">
+              Esperando a que el anfitrión inicie otra partida…
+            </span>
+          )}
           <button
             type="button"
             onClick={onReturnTitle}
-            className="w-full sm:w-auto px-5 py-3 rounded-md text-xs font-semibold text-[#D6CBB8] bg-[#241C30] border border-white/15 hover:border-[#C8A253]/60 cursor-pointer"
+            className="w-full sm:w-auto px-5 py-3 rounded-md text-xs font-semibold text-[#D6CBB8] light:text-[#2D203B] bg-[#241C30] light:bg-[#EFE5D1] border border-white/15 light:border-[#B89047]/45 hover:border-[#C8A253]/60 light:hover:bg-[#E7D8BA] cursor-pointer"
           >
-            Cambiar Villanos
+            {isOnline ? 'Volver al Menú Principal' : 'Cambiar Villanos'}
           </button>
         </div>
       </div>

@@ -55,15 +55,32 @@ export function isTamatoaVictoryReady(player: PlayerState): boolean {
 }
 
 export function checkTamatoaInstantWin(state: GameState, playerIndex: number): GameState {
+  if (state.status === 'gameover') return state;
   const p = state.players[playerIndex];
   if (isTamatoaVictoryReady(p)) {
     return nvWinGame(
       state,
       playerIndex,
-      'Tamatoa tiene el Corazón de Te Fiti y el Anzuelo de Maui en la Guarida de Tamatoa.'
+      'Tamatoa reúne el Corazón de Te Fiti y el Anzuelo de Maui en la Guarida de Tamatoa y gana al instante.'
     );
   }
   return state;
+}
+
+export function onTamatoaStartTurn(state: GameState, playerIndex: number): GameState {
+  const player = state.players[playerIndex];
+  if (player.villainId !== 'tamatoa') return state;
+  const stayThisTurn = Boolean(player.tmCanStayNextTurn);
+  const nextP: PlayerState = {
+    ...player,
+    tmActiveCostDiscount: player.tmNextTurnCostDiscount ?? 0,
+    tmNextTurnCostDiscount: 0,
+    tmCanStayThisTurn: stayThisTurn,
+    canStayAtCurrentLocationThisTurn: Boolean(player.canStayAtCurrentLocationThisTurn || stayThisTurn),
+    tmCanStayNextTurn: false,
+  };
+  const cur = nvReplacePlayer(state, playerIndex, nextP);
+  return onTamatoaStartTurnBeforeMove(cur, playerIndex);
 }
 
 export function getTamatoaObjectiveProgress(player: PlayerState): ObjectiveProgress {
@@ -190,10 +207,11 @@ export function resolveMauiCardEffect(
         ...l,
         allies: l.allies.filter((a) => a.uid !== target.ally.uid),
       }));
+      const attached = target.ally.attachedItems ?? [];
       nextP = {
         ...nextP,
         power: nextP.power + Math.max(0, str),
-        villainDiscard: [...nextP.villainDiscard, target.ally],
+        villainDiscard: [...nextP.villainDiscard, ...attached, { ...target.ally, attachedItems: [] }],
       };
       return nvLog(
         nvReplacePlayer(cur, playerIndex, nextP),
@@ -454,13 +472,11 @@ export function onTamatoaEndTurn(state: GameState, playerIndex: number): GameSta
       nextP = { ...nextP, fateDiscard: [...nextP.fateDiscard, ...shiny] };
     }
   }
-  // Rotate next-turn flags
+  // Clear current-turn flags at end of Tamatoa's turn (next-turn flags are promoted at start of next turn)
   nextP = {
     ...nextP,
-    tmActiveCostDiscount: nextP.tmNextTurnCostDiscount ?? 0,
-    tmNextTurnCostDiscount: 0,
-    tmCanStayThisTurn: Boolean(nextP.tmCanStayNextTurn),
-    tmCanStayNextTurn: false,
+    tmActiveCostDiscount: 0,
+    tmCanStayThisTurn: false,
   };
   return nvReplacePlayer(state, playerIndex, nextP);
 }
@@ -611,12 +627,13 @@ export function handleTamatoaPlayCard(
           );
         }
       }
-      return nvLog(
+      const logged = nvLog(
         nextState,
         playerIndex,
         `Crustáceo con el Poder de la Creación reveló 4 cartas de Destino y jugó ${pluralize(items.length, 'Objeto', 'Objetos')}.`,
         'action'
       );
+      return checkTamatoaInstantWin(logged, playerIndex);
     }
     case 'tm_powerless': {
       const heroes: Array<{ locIdx: number; hero: FateCardInstance }> = [];

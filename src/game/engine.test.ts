@@ -332,11 +332,18 @@ test('initializes game cleanly with 4 cards, official starting power (0/1), and 
 
 test('enforces movement to a different unlocked location', () => {
   const state = createGame('captain_hook', 'maleficent', 'ai', 'normal', 101);
-  const stay = moveVillain(state, 0);
-  assert.equal(stay.phase, 'move');
+  assert.equal(state.players[0].currentLocation, -1);
   const locked = moveVillain(state, 3);
   assert.equal(locked.phase, 'move');
-  const moved = moveVillain(state, 1);
+  // On Turn 1 (off-board), any unlocked location including index 0 is valid
+  const firstMove = moveVillain(state, 0);
+  assert.equal(firstMove.phase, 'actions');
+  assert.equal(firstMove.players[0].currentLocation, 0);
+  // Once placed on location 0, a subsequent move phase must go to a different unlocked location
+  const nextMovePhase = { ...firstMove, phase: 'move' as const };
+  const stay = moveVillain(nextMovePhase, 0);
+  assert.equal(stay.phase, 'move');
+  const moved = moveVillain(nextMovePhase, 1);
   assert.equal(moved.phase, 'actions');
   assert.equal(moved.players[0].currentLocation, 1);
 });
@@ -9902,7 +9909,7 @@ test('Lotso (20th villain): decks, Buzz Guardian/Demo Mode, Rex, Hamm, Chunk/Spa
 test('Syndrome (21st villain): Omnidroid v.X8 -> v.X9 -> v.10 progression, Remote steal/destroy, Hero/Fate/Condition rules, instant win, and 2p/4p AI simulation', () => {
   const synDef = VILLAINS.syndrome;
   assert.ok(synDef);
-  assert.equal(VILLAIN_LIST.length, 29);
+  assert.equal(VILLAIN_LIST.length, 30);
   assert.equal(synDef.villainDeck.reduce((s, c) => s + c.copies, 0), 30);
   assert.equal(synDef.fateDeck.reduce((s, c) => s + c.copies, 0), 15);
   assert.equal(synDef.locations.length, 4);
@@ -10370,9 +10377,9 @@ test('Syndrome (21st villain): Omnidroid v.X8 -> v.X9 -> v.10 progression, Remot
 test('Oogie Boogie (22nd villain): deck/assets, Impostors -> Jack, dice/Loaded Dice/Barrel/Hello Oogie, Allies/Items/Effects/Conditions/Fates, instant win, and 2p/4p AI simulation', () => {
   const obDef = VILLAINS.oogie_boogie;
   assert.ok(obDef);
-  assert.equal(VILLAIN_LIST.length, 29);
+  assert.equal(VILLAIN_LIST.length, 30);
   assert.equal(obDef.villainDeck.reduce((s, c) => s + c.copies, 0), 30);
-  assert.equal(obDef.fateDeck.reduce((s, c) => s + c.copies, 0), 15);
+  assert.equal(obDef.fateDeck.reduce((s, c) => s + c.copies, 0), 14);
   assert.equal(obDef.locations.length, 4);
   assert.ok(obDef.portraitUrl.length > 0);
   assert.ok(ASSETS.movers.oogie_boogie && ASSETS.movers.oogie_boogie.length > 0);

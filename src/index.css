@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 @theme {
   --font-display: "Cinzel", Georgia, serif;
@@ -16,12 +17,12 @@
     background-color: #110E15;
     color: #F3EDE0;
     overflow-x: hidden;
-    transition: background-color 200ms ease, color 200ms ease;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   html[data-theme="light"] body {
-    background-color: #F4EFE4;
-    color: #1D1528;
+    background-color: #EAE0CC;
+    color: #22182C;
   }
 
   h1, h2, h3, .font-display {
@@ -29,54 +30,40 @@
   }
 }
 
-/* Light theme surface adaptation for in-game tabletop chrome */
-html[data-theme="light"] .tabletop-shell {
-  background-color: #F2ECE0 !important;
-  color: #1D1528 !important;
+/* Harmonized light-mode tokens for the large dynamic InteractionModal & FateRealmPreview dialogs
+   (preserves card artwork, board images, and gold/emerald/rose CTA buttons untouched) */
+html[data-theme="light"] .interaction-modal-shell {
+  background-color: #FCF8F0;
+  border-color: rgba(168, 124, 52, 0.5);
+  color: #22182C;
+  box-shadow: 0 24px 64px rgba(46, 31, 14, 0.28);
 }
-html[data-theme="light"] .tabletop-hud {
-  background-color: rgba(250, 246, 236, 0.96) !important;
-  border-color: rgba(180, 138, 52, 0.38) !important;
-  color: #1D1528 !important;
+html[data-theme="light"] .interaction-modal-shell :where(.bg-\[\#120E19\], .bg-\[\#120E1B\], .bg-\[\#130F1B\], .bg-\[\#140F1C\], .bg-\[\#14101B\], .bg-\[\#15111E\], .bg-\[\#171220\], .bg-\[\#181320\], .bg-\[\#181322\], .bg-\[\#1A1423\], .bg-\[\#1B1526\], .bg-\[\#1D1727\], .bg-\[\#1E1729\], .bg-\[\#1E1827\], .bg-\[\#211A2B\], .bg-\[\#211B2B\], .bg-\[\#221A2E\], .bg-\[\#221B2E\], .bg-\[\#231B2F\], .bg-\[\#241C30\], .bg-\[\#251E32\], .bg-\[\#261D35\], .bg-\[\#281E38\], .bg-\[\#2A2138\]):not(.preserve-card-theme):not(.preserve-card-theme *) {
+  background-color: #F3EBDC;
+  border-color: rgba(168, 124, 52, 0.34);
 }
-html[data-theme="light"] .tabletop-hud .text-\[\#FAF3E3\],
-html[data-theme="light"] .tabletop-hud .text-\[\#E5D8BC\],
-html[data-theme="light"] .tabletop-hud .text-\[\#C8BEA9\] {
-  color: #241933 !important;
+html[data-theme="light"] .interaction-modal-shell :where(.text-\[\#FAF2E1\], .text-\[\#FAF3E3\], .text-\[\#FFF3D1\], .text-\[\#F5EFE2\], .text-\[\#EFE3C8\], .text-\[\#E7DAC0\], .text-\[\#E5D8BC\], .text-\[\#DED3BF\], .text-\[\#DDD4E4\], .text-\[\#D6CCB8\], .text-\[\#CFC5B4\], .text-white):not(.preserve-card-theme):not(.preserve-card-theme *) {
+  color: #22182C;
 }
-html[data-theme="light"] .tabletop-hud .text-\[\#B8ACBF\],
-html[data-theme="light"] .tabletop-hud .text-\[\#B6A78C\] {
-  color: #5C4E6E !important;
+html[data-theme="light"] .interaction-modal-shell :where(.text-\[\#BEB3C7\], .text-\[\#B8ACBF\], .text-\[\#C8BEA9\], .text-\[\#A99EB2\], .text-\[\#A89CB2\], .text-\[\#9E92A8\], .text-\[\#C7BCCA\]):not(.preserve-card-theme):not(.preserve-card-theme *) {
+  color: #574966;
 }
-html[data-theme="light"] .tabletop-hud .bg-\[\#1E1827\],
-html[data-theme="light"] .tabletop-hud .bg-\[\#211B2B\] {
-  background-color: #EFE6D5 !important;
-  border-color: rgba(180, 138, 52, 0.38) !important;
+html[data-theme="light"] .interaction-modal-shell :where(.text-\[\#F0C45A\], .text-\[\#F5CE6B\], .text-\[\#F3CA68\], .text-\[\#F8DC8E\], .text-\[\#E6C87E\], .text-\[\#E8D5AE\], .text-\[\#D4A64A\], .text-\[\#FDE68A\]):not(.preserve-card-theme):not(.preserve-card-theme *) {
+  color: #875307;
 }
-html[data-theme="light"] [data-testid="opponent-realms-strip"] {
-  background-color: rgba(244, 237, 224, 0.94) !important;
-  border-color: rgba(180, 138, 52, 0.35) !important;
+html[data-theme="light"] .interaction-modal-shell :where(.border-white\/10, .border-white\/12, .border-white\/15, .border-white\/20):not(.preserve-card-theme):not(.preserve-card-theme *) {
+  border-color: rgba(168, 124, 52, 0.28);
 }
-html[data-theme="light"] [data-testid="opponent-realms-strip"] .text-\[\#D8C59B\] {
-  color: #6B4E16 !important;
+/* Keep primary gold / colored action buttons crisp inside light InteractionModal */
+html[data-theme="light"] .interaction-modal-shell :where(.bg-\[\#D4A64A\], .bg-\[\#C8A253\], .bg-\[\#E8BA4C\], .bg-\[\#F5CE6B\]) {
+  color: #16101B;
 }
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] {
-  background-color: rgba(248, 243, 232, 0.97) !important;
-  border-color: rgba(180, 138, 52, 0.4) !important;
+html[data-theme="light"] .interaction-modal-shell :where(.bg-emerald-600, .bg-rose-600, .bg-sky-600, .bg-violet-600) {
+  color: #FFFFFF;
 }
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .bg-\[\#1A1524\] {
-  background-color: #EFE7D6 !important;
-  border-color: rgba(180, 138, 52, 0.38) !important;
-}
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .bg-\[\#15111E\]\/90,
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .bg-\[\#14101B\] {
-  background-color: #FBF8F1 !important;
-  border-color: rgba(180, 138, 52, 0.25) !important;
-}
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .text-\[\#DDD4E4\],
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .text-\[\#E3D1AE\],
-html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"] .text-\[\#E6C87E\] {
-  color: #241933 !important;
+
+html[data-theme="light"] .realm-board-frame {
+  box-shadow: 0 14px 32px rgba(48, 32, 14, 0.28), 0 4px 12px rgba(48, 32, 14, 0.16) !important;
 }
 
 .tabular-nums {
@@ -138,6 +125,16 @@ html[data-theme="light"] section[aria-label="Mano de cartas y acciones de turno"
 }
 .villain-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(200, 162, 83, 0.55);
+}
+
+html[data-theme="light"] .villain-scroll::-webkit-scrollbar-track {
+  background: rgba(182, 144, 72, 0.14);
+}
+html[data-theme="light"] .villain-scroll::-webkit-scrollbar-thumb {
+  background: rgba(154, 112, 42, 0.38);
+}
+html[data-theme="light"] .villain-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 92, 20, 0.62);
 }
 
 @media (prefers-reduced-motion: reduce) {

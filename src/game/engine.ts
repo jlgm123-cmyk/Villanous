@@ -1,6 +1,8 @@
 import { formatSpanishText, pluralize } from './spanish';
 import { ASSETS, PETE_GOAL_DEFS, VILLAINS } from './villains';
 import {
+  canNewVillainPlayCard,
+  canNewVillainPlayCardAtLocation,
   canNewVillainTargetHero,
   checkNewVillainEndTurnConditions,
   checkNewVillainKaasEyes,
@@ -11,6 +13,7 @@ import {
   getNewVillainExtraActions,
   getNewVillainHeroStrengthMod,
   getNewVillainObjectiveProgress,
+  getNewVillainVanquishBonus,
   hasNewVillainFateItemCoveringTop,
   initNewVillainPlayer,
   isNewVillainConditionKind,
@@ -25,10 +28,14 @@ import {
   onNewVillainHeroMoved,
   onNewVillainMove,
   onNewVillainPlayCard,
+  onNewVillainStartTurn,
   resolveNewVillainChoice,
   resolveNewVillainConditionPrompt,
+  shouldPreserveAllyOnVanquish,
 } from './newVillains';
 export {
+  canNewVillainPlayCardAtLocation,
+  getNewVillainVanquishBonus,
   resolveNewVillainChoice,
   getSkFireTokensAtLocation,
   getSkFireTokensCount,
@@ -44,6 +51,10 @@ export {
   isHeroSalted,
   findKcVanellope,
   getKcGlitchCount,
+  getTetRobotsInLaurasRoom,
+  getTetSweetHeroesVanquished,
+  hasTetTortaInPlay,
+  isTetRobotAlly,
 } from './newVillains';
 import type {
   ActionSlot,
@@ -370,7 +381,7 @@ export function createGame(
       isAi,
       villainId,
       power: startingPower,
-      currentLocation: 0,
+      currentLocation: -1,
       locations: buildLocations(villainId),
       hand: [],
       villainDeck: vShuffled.shuffled,
@@ -541,6 +552,7 @@ export function createGame(
     rngSeed,
     nextUid: uid,
     declinedConditionUidsThisTurn: [],
+    fateTokenHolderIndex: null,
     stats: {
       cardsPlayed: zeroStats(),
       heroesVanquished: zeroStats(),
@@ -553,7 +565,7 @@ export function createGame(
   return appendLog(
     initial,
     0,
-    `Comienza la partida: ${matchupText}. Mueve tu ficha a otra locación.`,
+    `Comienza la partida: ${matchupText}. Elige tu locación inicial.`,
     'system'
   );
 }
@@ -757,11 +769,42 @@ export function hasOogieSallyInRealm(player: PlayerState): boolean {
   );
 }
 
+export function isPlayerProtectedByFateToken(
+  state: GameState,
+  targetPlayerIndex: number
+): boolean {
+  return state.players.length >= 5 && state.fateTokenHolderIndex === targetPlayerIndex;
+}
+
+function collectHeroDiscardPiles(hero: FateCardInstance): {
+  fateCards: FateCardInstance[];
+  villainCards: CardInstance[];
+} {
+  const fateCards: FateCardInstance[] = [...(hero.attachedItems ?? [])];
+  const villainCards: CardInstance[] = [...(hero.stolenItems ?? [])];
+  fateCards.push({
+    ...hero,
+    trapped: false,
+    storedPower: 0,
+    sizeState: 'normal',
+    strengthMod: 0,
+    tempStrengthMod: 0,
+    attachedItems: [],
+    stolenItems: [],
+  });
+  return { fateCards, villainCards };
+}
+
+function collectAllyDiscardCards(ally: CardInstance): CardInstance[] {
+  return [...(ally.attachedItems ?? []), { ...ally, attachedItems: [] }];
+}
+
 export function canVillainMoveToLocation(player: PlayerState, targetLocationIndex: number): boolean {
   const targetLoc = player.locations[targetLocationIndex];
   if (!targetLoc || targetLoc.locked) return false;
   const isStaying = targetLocationIndex === player.currentLocation;
-  if (isStaying && !(player.canStayAtCurrentLocationThisTurn && player.currentLocation >= 0)) {
+  const canStay = Boolean(player.canStayAtCurrentLocationThisTurn || player.tmCanStayThisTurn);
+  if (isStaying && !(canStay && player.currentLocation >= 0)) {
     return false;
   }
   if (
@@ -2346,6 +2389,11 @@ export function canShrinkOrNormalizeHero(hero: FateCardInstance): boolean {
   return hero.effectKey !== 'immune_shrink';
 }
 
+export function canFuryShrinkHero(hero: FateCardInstance): boolean {
+  if (hero.effectKey === 'immune_shrink') return false;
+  return (hero.sizeState ?? 'normal') === 'normal';
+}
+
 export function canEnlargeOrNormalizeHero(hero: FateCardInstance): boolean {
   return hero.sizeState !== 'enlarged';
 }
@@ -2911,12 +2959,79 @@ export function getGastonHuntersInstinctHeroes(
   return results;
 }
 
+export function isHeroEligibleForFateAttachment(
+  targetPlayer: PlayerState,
+  _loc: LocationState,
+  hero: FateCardInstance,
+  effectKey?: string
+): boolean {
+  if (
+    (effectKey === 'sword_of_truth_attach' || effectKey === 'prophecy_attach') &&
+    (hero.attachedItems ?? []).length > 0
+  ) {
+    return false;
+  }
+  if (
+    (effectKey === 'pixie_dust_attach' || effectKey === 'taunt_attach') &&
+    hero.effectKey === 'peter_pan_target' &&
+    Boolean(targetPlayer.locations[3]?.locked)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function splitReturnedStolenItems(stolenItems: CardInstance[]): {
+  toLocationItems: CardInstance[];
+  toVillainDiscard: CardInstance[];
+} {
+  const toLocationItems: CardInstance[] = [];
+  const toVillainDiscard: CardInstance[] = [];
+  for (const item of stolenItems) {
+    if (item.defId === 'jf_scimitar' || item.attachToAlly) {
+      toVillainDiscard.push(item);
+    } else {
+      toLocationItems.push(item);
+    }
+  }
+  return { toLocationItems, toVillainDiscard };
+}
+
+export function getHeroActionCoverCount(
+  location: LocationState,
+  hasHeroObstacle?: boolean
+): number {
+  if (location.heroes.length === 0) {
+    return hasHeroObstacle ? 2 : 0;
+  }
+  // Official Queen of Hearts priority when multiple Heroes share a location: Enlarged (3) > Shrunk (1) > Normal (2)
+  let coverCount = 2;
+  if (location.heroes.some((h) => h.sizeState === 'enlarged')) {
+    coverCount = 3;
+  } else if (location.heroes.some((h) => h.sizeState === 'shrunk')) {
+    coverCount = 1;
+  }
+  return hasHeroObstacle ? Math.max(coverCount, 2) : coverCount;
+}
+
 export function isActionBlocked(
   location: LocationState,
   slot: ActionSlot,
   hasHeroObstacle?: boolean
 ): boolean {
-  return slot.position === 'top' && (location.heroes.length > 0 || Boolean(hasHeroObstacle));
+  const coverCount = getHeroActionCoverCount(location, hasHeroObstacle);
+  if (coverCount === 0) return false;
+  if (coverCount === 2) {
+    return slot.position === 'top';
+  }
+  if (coverCount === 1) {
+    const topSlots = location.actions.filter((a) => a.position === 'top');
+    return topSlots.length > 0 && topSlots[0].id === slot.id;
+  }
+  // coverCount >= 3 (Enlarged Hero): covers all top actions plus the first printed bottom action
+  if (slot.position === 'top') return true;
+  const bottomPrintedSlots = location.actions.filter((a) => a.position === 'bottom');
+  return bottomPrintedSlots.length > 0 && bottomPrintedSlots[0].id === slot.id;
 }
 
 export function canUseSirHissCoveredAction(player: PlayerState, locationIndex: number): boolean {
@@ -2956,7 +3071,11 @@ export function isRavenActionUsable(player: PlayerState, slot: ActionSlot): bool
       return (
         !hasAliceBlockingMove(player) &&
         (player.locations.some(
-          (l) => !l.locked && (l.allies.some((a) => canMoveAllyCard(l, a)) || l.items.length > 0)
+          (l) =>
+            !l.locked &&
+            (l.allies.some((a) => canMoveAllyCard(l, a)) ||
+              l.items.length > 0 ||
+              l.curses.length > 0)
         ) ||
           isSyndromeOmnidroidActiveOnVillainSide(player))
       );
@@ -3003,20 +3122,30 @@ export function getLocationActionStates(player: PlayerState, locationIndex: numb
   const omnidroidBlock =
     isSyndromeOmnidroidBlockingLocation(player, locationIndex) ||
     hasNewVillainFateItemCoveringTop(loc);
+  const hansAdjacentAvailable =
+    player.villainId === 'prince_hans' &&
+    Boolean(player.phAdjacentActionsThisTurn) &&
+    player.currentLocation >= 0 &&
+    !loc.locked &&
+    Math.abs(locationIndex - player.currentLocation) === 1 &&
+    !(player.phUsedAdjacentLocsThisTurn ?? []).includes(locationIndex);
   const baseStates = getLocationEffectiveActions(loc).map((slot) => {
     const slotExtraBlocked = isNewVillainSlotBlocked(player, locationIndex, slot);
     const blocked = isActionBlocked(loc, slot, omnidroidBlock) || slotExtraBlocked;
     const used = player.usedActionSlotIds.includes(slot.id);
     const viaSirHiss = blocked && !slotExtraBlocked && (sirHissReady || cruellaCoveredReady) && !ignoreCover && !used;
+    const viaHansAdjacent = hansAdjacentAvailable && !blocked && !used;
     return {
       slot,
       blocked: blocked && !ignoreCover,
       used,
       viaSirHiss,
+      viaHansAdjacent,
       available:
-        player.currentLocation === locationIndex &&
-        !used &&
-        (!blocked || (ignoreCover && !slotExtraBlocked) || viaSirHiss),
+        (player.currentLocation === locationIndex &&
+          !used &&
+          (!blocked || (ignoreCover && !slotExtraBlocked) || viaSirHiss)) ||
+        viaHansAdjacent,
     };
   });
 
@@ -3044,6 +3173,7 @@ export function getLocationActionStates(player: PlayerState, locationIndex: numb
           blocked: false,
           used,
           viaSirHiss: false,
+          viaHansAdjacent: false,
           available: !used,
         });
       });
@@ -3473,6 +3603,7 @@ export function getObjectiveProgress(player: PlayerState): ObjectiveProgress {
     case 'sanderson_sisters':
     case 'shere_khan':
     case 'tamatoa':
+    case 'torta_evil_twin':
       return (
         getNewVillainObjectiveProgress(player) ?? {
           current: 0,
@@ -4405,6 +4536,10 @@ export function canPlayCard(player: PlayerState, card: CardInstance): { ok: bool
       }
     }
   }
+  if (isNewVillainId(player.villainId)) {
+    const nvCheck = canNewVillainPlayCard(player, card);
+    if (!nvCheck.ok) return nvCheck;
+  }
   return { ok: true };
 }
 
@@ -4602,7 +4737,9 @@ export function hasValidVanquish(player: PlayerState): boolean {
           ? 2
           : 1;
       if (eligible.length < minAllies) return false;
-      const maxStrength = eligible.reduce((sum, e) => sum + e.strength, 0);
+      const maxStrength =
+        eligible.reduce((sum, e) => sum + e.strength, 0) +
+        getNewVillainVanquishBonus(player, idx, eligible);
       return maxStrength >= getHeroEffectiveStrength(loc, hero, player);
     });
   });
@@ -4676,7 +4813,7 @@ function checkSingleOpponentConditionTriggers(
     const shrinkableHeroes: Array<{ locIdx: number; hero: FateCardInstance; str: number }> = [];
     opp.locations.forEach((loc, locIdx) => {
       loc.heroes.forEach((h) => {
-        if (canShrinkOrNormalizeHero(h)) {
+        if (canFuryShrinkHero(h)) {
           shrinkableHeroes.push({
             locIdx,
             hero: h,
@@ -4728,6 +4865,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: furyCard.uid,
           conditionKind: 'fury',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -4809,6 +4947,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: ferocityCard.uid,
           conditionKind: 'ferocity',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -4847,15 +4986,13 @@ function checkSingleOpponentConditionTriggers(
             ? { ...l, heroes: l.heroes.filter((h) => h.uid !== pick.hero.uid) }
             : l
         );
+        const disc = collectHeroDiscardPiles(pick.hero);
         const updatedOpp: PlayerState = {
           ...opp,
           locations: nextLocs,
           hand: opp.hand.filter((c) => c.uid !== devilishCard.uid),
-          villainDiscard: [...opp.villainDiscard, devilishCard],
-          fateDiscard: [
-            ...opp.fateDiscard,
-            { ...pick.hero, attachedItems: [], stolenItems: [] },
-          ],
+          villainDiscard: [...opp.villainDiscard, devilishCard, ...disc.villainCards],
+          fateDiscard: [...opp.fateDiscard, ...disc.fateCards],
         };
         const players = replacePlayer(state.players, oppIdx, updatedOpp);
         const cardsPlayed = [...state.stats.cardsPlayed];
@@ -4878,6 +5015,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: devilishCard.uid,
           conditionKind: 'devilish',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5002,6 +5140,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: duplicityCard.uid,
           conditionKind: 'duplicity',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5068,6 +5207,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: obsessionCard.uid,
           conditionKind: 'obsession',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5147,6 +5287,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: maliceCard.uid,
           conditionKind: 'malice',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5191,6 +5332,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: outrageCard.uid,
           conditionKind: 'outrage',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5238,6 +5380,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: mischiefCard.uid,
         conditionKind: 'mischief',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5279,6 +5422,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: bigHouseCard.uid,
           conditionKind: 'mim_as_big_as_house',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5333,6 +5477,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: sportingCard.uid,
           conditionKind: 'mim_sporting_chance',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5401,6 +5546,7 @@ function checkSingleOpponentConditionTriggers(
             playerIndex: oppIdx,
             cardUid: omCard.uid,
             conditionKind: 'only_moments_away',
+            resumePending: state.pending ?? null,
           },
         };
       }
@@ -5461,6 +5607,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: beautifulCard.uid,
           conditionKind: 'beautiful_as_me',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -5503,6 +5650,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: greedCard.uid,
         conditionKind: 'greed',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5543,6 +5691,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: judgmentCard.uid,
         conditionKind: 'judgment',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5587,6 +5736,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: cowardiceCard.uid,
         conditionKind: 'cowardice',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5632,6 +5782,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: cunningCard.uid,
         conditionKind: 'cunning',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5688,6 +5839,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: tyrannyCard.uid,
         conditionKind: 'tyranny',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5736,6 +5888,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: manipulationCard.uid,
         conditionKind: 'manipulation',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5802,6 +5955,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: deceptionCard.uid,
         conditionKind: 'deception',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5863,6 +6017,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: arroganceCard.uid,
         conditionKind: 'arrogance',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5925,6 +6080,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: trickeryCard.uid,
         conditionKind: 'trickery',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -5977,6 +6133,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: ruthlessCard.uid,
         conditionKind: 'ruthless',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -6062,6 +6219,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: rageCard.uid,
         conditionKind: 'rage',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -6099,6 +6257,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: jealousyCard.uid,
         conditionKind: 'jealousy',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -6168,6 +6327,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: vanityCard.uid,
         conditionKind: 'vanity',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -6220,6 +6380,7 @@ function checkSingleOpponentConditionTriggers(
         playerIndex: oppIdx,
         cardUid: terrorCard.uid,
         conditionKind: 'terror',
+        resumePending: state.pending ?? null,
       },
     };
   }
@@ -6269,6 +6430,7 @@ function checkSingleOpponentConditionTriggers(
           playerIndex: oppIdx,
           cardUid: desperationCard.uid,
           conditionKind: 'desperation',
+          resumePending: state.pending ?? null,
         },
       };
     }
@@ -7026,7 +7188,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
   const { playerIndex, cardUid, conditionKind } = state.pending;
   const opp = state.players[playerIndex];
   const card = opp.hand.find((c) => c.uid === cardUid);
-  if (!card) return { ...state, pending: null };
+  if (!card) return { ...state, pending: state.pending.resumePending ?? null };
 
   if (!accept) {
     if (conditionKind === 'devious') {
@@ -7280,6 +7442,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'pete_mischief_recover',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7644,7 +7807,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
       {
         ...state,
         players,
-        pending: null,
+        pending: state.pending.resumePending ?? null,
         stats: { ...state.stats, powerGained, cardsPlayed },
       },
       playerIndex,
@@ -7662,6 +7825,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         mode: 'fury',
         cardUid,
         maxCount: 2,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7684,7 +7848,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           ...state,
           players,
           rngSeed: revealedRes.nextSeed,
-          pending: null,
+          pending: state.pending.resumePending ?? null,
           stats: { ...state.stats, cardsPlayed },
         },
         playerIndex,
@@ -7705,7 +7869,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           ...state,
           players,
           rngSeed: revealedRes.nextSeed,
-          pending: null,
+          pending: state.pending.resumePending ?? null,
           stats: { ...state.stats, cardsPlayed },
         },
         playerIndex,
@@ -7727,6 +7891,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         cardUid,
         hero: revealedRes.hero,
         discardedFates: revealedRes.discarded,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7738,6 +7903,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'malice_select_hero',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7764,6 +7930,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           playerIndex,
           selectedCardUids: [],
           sourceLabel,
+          resumePending: state.pending.resumePending ?? null,
         },
       },
       playerIndex,
@@ -7779,6 +7946,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'manipulation_recover_card',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7803,7 +7971,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           ...state,
           players,
           rngSeed: drawnRes.nextSeed,
-          pending: null,
+          pending: state.pending.resumePending ?? null,
           stats: { ...state.stats, cardsPlayed },
         },
         playerIndex,
@@ -7827,6 +7995,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           selectedCardUid: drawnRes.drawn[0].uid,
           isDeceptionCondition: true,
           conditionSourceName: condLabel,
+          resumePending: state.pending.resumePending ?? null,
         },
       },
       playerIndex,
@@ -7842,6 +8011,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'rage_move_hero',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7860,7 +8030,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
       {
         ...state,
         players,
-        pending: null,
+        pending: state.pending.resumePending ?? null,
         stats: { ...state.stats, cardsPlayed },
       },
       playerIndex,
@@ -7900,7 +8070,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           ...state,
           players,
           rngSeed,
-          pending: null,
+          pending: state.pending.resumePending ?? null,
           stats: { ...state.stats, cardsPlayed },
         },
         playerIndex,
@@ -7920,6 +8090,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           playerIndex,
           conditionCardUid: cardUid,
           topThree,
+          resumePending: state.pending.resumePending ?? null,
         },
       },
       playerIndex,
@@ -7935,6 +8106,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'terror_recover_card',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -7946,6 +8118,7 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
         type: 'desperation_pick_fortune',
         playerIndex,
         conditionCardUid: cardUid,
+        resumePending: state.pending.resumePending ?? null,
       },
     };
   }
@@ -8118,13 +8291,14 @@ export function resolveConditionPrompt(state: GameState, accept: boolean): GameS
           : conditionKind === 'ruthless'
             ? 'ruthless'
             : 'cowardice',
+      resumePending: state.pending.resumePending ?? null,
     },
   };
 }
 
 export function resolveManipulationRecover(state: GameState, recoverCardUid: string): GameState {
   if (!state.pending || state.pending.type !== 'manipulation_recover_card') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const recovered = opp.villainDiscard.find((c) => c.uid === recoverCardUid);
@@ -8143,7 +8317,7 @@ export function resolveManipulationRecover(state: GameState, recoverCardUid: str
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -8192,7 +8366,7 @@ export function resolveMaliceDefeatHero(
   heroUid: string
 ): GameState {
   if (!state.pending || state.pending.type !== 'malice_select_hero') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const loc = opp.locations[locationIndex];
@@ -8261,7 +8435,7 @@ export function resolveMaliceDefeatHero(
       ...state,
       players,
       rngSeed,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed, heroesVanquished, powerGained },
     },
     playerIndex,
@@ -8272,7 +8446,7 @@ export function resolveMaliceDefeatHero(
 
 export function resolveTyrannyDiscardThree(state: GameState, cardUids: string[]): GameState {
   if (!state.pending || state.pending.type !== 'tyranny_discard_three') return state;
-  const { playerIndex } = state.pending;
+  const { playerIndex, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const required = Math.min(3, opp.hand.length);
   const uniqueSet = new Set(cardUids.filter((uid) => opp.hand.some((c) => c.uid === uid)));
@@ -8291,7 +8465,7 @@ export function resolveTyrannyDiscardThree(state: GameState, cardUids: string[])
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
     },
     playerIndex,
     `Tiranía completada: descarta ${toDiscard.map((c) => c.name).join(', ')}.`,
@@ -8305,7 +8479,7 @@ export function resolveCowardiceAlly(
   targetLocationIndex: number
 ): GameState {
   if (!state.pending || state.pending.type !== 'cowardice_pick_ally') return state;
-  const { playerIndex, conditionCardUid, conditionKind } = state.pending;
+  const { playerIndex, conditionCardUid, conditionKind, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const allowTitan = conditionKind === 'ruthless';
@@ -8339,7 +8513,7 @@ export function resolveCowardiceAlly(
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -8355,7 +8529,7 @@ export function resolveRageMoveHero(
   toLocIdx: number
 ): GameState {
   if (!state.pending || state.pending.type !== 'rage_move_hero') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const fromLoc = opp.locations[fromLocIdx];
@@ -8398,7 +8572,7 @@ export function resolveRageMoveHero(
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -8493,10 +8667,11 @@ export function payToRemoveCleverDisguise(
   const hero = loc?.heroes.find((h) => h.uid === heroUid);
   if (!hero || !isHeroProtectedByDisguise(hero)) return state;
 
-  const disguises = (hero.attachedItems ?? []).filter((i) => i.effectKey === 'clever_disguise');
-  const remainingItems = (hero.attachedItems ?? []).filter(
-    (i) => i.effectKey !== 'clever_disguise'
-  );
+  const attached = hero.attachedItems ?? [];
+  const disguiseIdx = attached.findIndex((i) => i.effectKey === 'clever_disguise');
+  if (disguiseIdx < 0) return state;
+  const removedDisguise = attached[disguiseIdx];
+  const remainingItems = attached.filter((_, i) => i !== disguiseIdx);
 
   const locations = player.locations.map((l, idx) =>
     idx === locationIndex
@@ -8513,7 +8688,7 @@ export function payToRemoveCleverDisguise(
     ...player,
     power: player.power - 2,
     locations,
-    fateDiscard: [...player.fateDiscard, ...disguises],
+    fateDiscard: [...player.fateDiscard, removedDisguise],
   };
   const players = replacePlayer(state.players, playerIndex, updatedPlayer);
 
@@ -9070,6 +9245,7 @@ export function moveVillain(
     usedActionSlotIds: [],
     usedSirHissCoveredActionThisTurn: false,
     canStayAtCurrentLocationThisTurn: false,
+    tmCanStayThisTurn: false,
     peteTiredBlockedLocation: undefined,
   };
   const players = replacePlayer(state.players, state.activePlayerIndex, updatedPlayer);
@@ -9091,7 +9267,9 @@ export function moveVillain(
   };
 
   let moveLog = isStaying
-    ? `Permanece en ${targetLoc.name} gracias a Desvanecerse.`
+    ? player.villainId === 'tamatoa'
+      ? `Permanece en ${targetLoc.name} gracias a Maui Estrella de Mar.`
+      : `Permanece en ${targetLoc.name} gracias a Desvanecerse.`
     : `Se mueve a ${targetLoc.name}.`;
   if (shadowManEscorted) moveLog += ` El Hombre Sombra lo acompaña a ${targetLoc.name}.`;
   if (marvelousTrapLogs.length > 0) moveLog += ` ${marvelousTrapLogs.join(' ')}`;
@@ -9144,16 +9322,33 @@ function markSlotUsed(player: PlayerState, slotId: string): PlayerState {
   const slot = loc ? getLocationEffectiveActions(loc).find((a) => a.id === slotId) : undefined;
   const omnidroidBlock = isSyndromeOmnidroidBlockingLocation(player, player.currentLocation);
   const usedBlockedSlot = Boolean(
-    slot && isActionBlocked(loc, slot, omnidroidBlock) && !player.ignoreHeroCoverThisTurn
+    slot && loc && isActionBlocked(loc, slot, omnidroidBlock) && !player.ignoreHeroCoverThisTurn
   );
   const usedViaCruellaCard = usedBlockedSlot && Boolean(player.cruellaWhateverItTakesActive);
   const usedBlockedViaSirHiss = usedBlockedSlot && !usedViaCruellaCard;
   const usedActionSlotIds = player.usedActionSlotIds.includes(slotId)
     ? player.usedActionSlotIds
     : [...player.usedActionSlotIds, slotId];
+  let phUsedAdjacentLocsThisTurn = player.phUsedAdjacentLocsThisTurn;
+  if (
+    !slot &&
+    player.villainId === 'prince_hans' &&
+    player.phAdjacentActionsThisTurn &&
+    player.currentLocation >= 0
+  ) {
+    const adjIdx = player.locations.findIndex(
+      (l, li) =>
+        Math.abs(li - player.currentLocation) === 1 &&
+        getLocationEffectiveActions(l).some((a) => a.id === slotId)
+    );
+    if (adjIdx >= 0 && !(phUsedAdjacentLocsThisTurn ?? []).includes(adjIdx)) {
+      phUsedAdjacentLocsThisTurn = [...(phUsedAdjacentLocsThisTurn ?? []), adjIdx];
+    }
+  }
   return {
     ...player,
     usedActionSlotIds,
+    phUsedAdjacentLocsThisTurn,
     usedDutchmanRemoteThisTurn:
       player.usedDutchmanRemoteThisTurn || slotId.startsWith('dj_dutchman_remote_'),
     usedSirHissCoveredActionThisTurn:
@@ -9174,26 +9369,43 @@ export function triggerActionSlot(state: GameState, slotId: string): GameState {
   const player = state.players[pIdx];
   if (player.yzmaBeautySleepPlayedThisTurn) return state;
   const loc = player.locations[player.currentLocation];
-  const actionState = getLocationActionStates(player, player.currentLocation).find(
+  if (!loc) return state;
+  let actionLocIdx = player.currentLocation;
+  let actionState = getLocationActionStates(player, player.currentLocation).find(
     (a) => a.slot.id === slotId
   );
-  const slot = actionState?.slot ?? getLocationEffectiveActions(loc).find((a) => a.id === slotId);
+  if (!actionState && player.villainId === 'prince_hans' && player.phAdjacentActionsThisTurn) {
+    for (const adjIdx of [player.currentLocation - 1, player.currentLocation + 1]) {
+      if (adjIdx < 0 || adjIdx >= player.locations.length) continue;
+      const adjState = getLocationActionStates(player, adjIdx).find(
+        (a) => a.slot.id === slotId && a.viaHansAdjacent
+      );
+      if (adjState) {
+        actionState = adjState;
+        actionLocIdx = adjIdx;
+        break;
+      }
+    }
+  }
+  const actionLoc = player.locations[actionLocIdx] ?? loc;
+  const slot =
+    actionState?.slot ?? getLocationEffectiveActions(actionLoc).find((a) => a.id === slotId);
   if (!slot) return state;
   if (player.usedActionSlotIds.includes(slotId)) return state;
   const blocked = actionState
     ? actionState.blocked
     : isActionBlocked(
-        loc,
+        actionLoc,
         slot,
-        isSyndromeOmnidroidBlockingLocation(player, player.currentLocation)
+        isSyndromeOmnidroidBlockingLocation(player, actionLocIdx)
       );
   if (
     actionState
       ? !actionState.available
       : blocked &&
         !player.ignoreHeroCoverThisTurn &&
-        !canUseSirHissCoveredAction(player, player.currentLocation) &&
-        !canUseCruellaWhateverItTakes(player, player.currentLocation)
+        !canUseSirHissCoveredAction(player, actionLocIdx) &&
+        !canUseCruellaWhateverItTakes(player, actionLocIdx)
   ) {
     return state;
   }
@@ -9267,7 +9479,11 @@ export function triggerActionSlot(state: GameState, slotId: string): GameState {
       if (hasAliceBlockingMove(player)) return state;
       const hasAny =
         player.locations.some(
-          (l) => !l.locked && (l.allies.some((a) => canMoveAllyCard(l, a, player)) || l.items.length > 0)
+          (l) =>
+            !l.locked &&
+            (l.allies.some((a) => canMoveAllyCard(l, a, player)) ||
+              l.items.length > 0 ||
+              l.curses.length > 0)
         ) ||
         (isSyndromeOmnidroidActiveOnVillainSide(player) &&
           player.omnidroidLocationIndex !== undefined &&
@@ -9362,6 +9578,10 @@ export function cancelPendingInteraction(state: GameState): GameState {
     state.pending.type === 'oogie_santa_discard' ||
     state.pending.type === 'oogie_mayor_place_hero' ||
     state.pending.type === 'oogie_set_things_right' ||
+    state.pending.type === 'pete_mischief_recover' ||
+    state.pending.type === 'pete_outrage_move' ||
+    state.pending.type === 'be_prepared_pick' ||
+    state.pending.type === 'yzma_cruel_irony_pick' ||
     (state.pending.type === 'vanquish_select' &&
       Boolean(state.pending.oogieChosenRoll) &&
       !state.pending.fromCardUid)
@@ -9440,11 +9660,12 @@ export function cancelPendingInteraction(state: GameState): GameState {
     state.pending.type === 'malice_select_hero' ||
     state.pending.type === 'manipulation_recover_card' ||
     state.pending.type === 'terror_recover_card' ||
-    state.pending.type === 'desperation_pick_fortune'
+    state.pending.type === 'desperation_pick_fortune' ||
+    state.pending.type === 'rage_move_hero'
   ) {
     return {
       ...state,
-      pending: null,
+      pending: state.pending.resumePending ?? null,
       declinedConditionUidsThisTurn: [
         ...(state.declinedConditionUidsThisTurn ?? []),
         state.pending.conditionCardUid,
@@ -9454,7 +9675,7 @@ export function cancelPendingInteraction(state: GameState): GameState {
   if (state.pending.type === 'shrink_select_heroes' && state.pending.mode === 'fury') {
     return {
       ...state,
-      pending: null,
+      pending: state.pending.resumePending ?? null,
       declinedConditionUidsThisTurn: [
         ...(state.declinedConditionUidsThisTurn ?? []),
         state.pending.cardUid,
@@ -9697,7 +9918,7 @@ export function selectCardToPlay(state: GameState, cardUid: string): GameState {
             stats: { ...state.stats, cardsPlayed, powerGained },
           },
           pIdx,
-          `Juega Rival Digno: gana +${gainedPower} de Poder, sin hallar Héroes en el mazo de Destino.`,
+          `Juega Oponente Digno: gana +${gainedPower} de Poder, sin hallar Héroes en el mazo de Destino.`,
           'card'
         ),
         undefined,
@@ -9734,7 +9955,7 @@ export function selectCardToPlay(state: GameState, cardUid: string): GameState {
             stats: { ...state.stats, cardsPlayed, powerGained },
           },
           pIdx,
-          `Juega Rival Digno (+${gainedPower} de Poder): ¡revela a Peter Pan, que entra de inmediato en ${panLocations[3].name}!`,
+          `Juega Oponente Digno (+${gainedPower} de Poder): ¡revela a Peter Pan, que entra de inmediato en ${panLocations[3].name}!`,
           'fate'
         ),
         undefined,
@@ -9764,7 +9985,7 @@ export function selectCardToPlay(state: GameState, cardUid: string): GameState {
         },
       },
       pIdx,
-      `Juega Rival Digno (+${gainedPower} de Poder) y revela a ${revealRes.hero.name}.`,
+      `Juega Oponente Digno (+${gainedPower} de Poder) y revela a ${revealRes.hero.name}.`,
       'card'
     );
   }
@@ -11347,17 +11568,18 @@ export function resolveConvertGuards(state: GameState, guardUids: string[]): Gam
 
 export function resolveShrinkHeroes(state: GameState, heroUids: string[]): GameState {
   if (!state.pending || state.pending.type !== 'shrink_select_heroes') return state;
-  const { playerIndex, mode, slotId, cardUid, maxCount } = state.pending;
+  const { playerIndex, mode, slotId, cardUid, maxCount, resumePending } = state.pending;
   const player = state.players[playerIndex];
   const card = player.hand.find((c) => c.uid === cardUid);
-  if (!card) return { ...state, pending: null };
+  if (!card) return { ...state, pending: resumePending ?? null };
 
   if (mode === 'makes_you_smaller' && !canPlayCard(player, card).ok) return state;
 
   const validHeroIds = new Set<string>();
   player.locations.forEach((loc) => {
     loc.heroes.forEach((h) => {
-      if (canShrinkOrNormalizeHero(h)) validHeroIds.add(h.uid);
+      const ok = mode === 'fury' ? canFuryShrinkHero(h) : canShrinkOrNormalizeHero(h);
+      if (ok) validHeroIds.add(h.uid);
     });
   });
 
@@ -11402,7 +11624,7 @@ export function resolveShrinkHeroes(state: GameState, heroUids: string[]): GameS
   const nextState: GameState = {
     ...state,
     players,
-    pending: null,
+    pending: resumePending ?? null,
     stats: { ...state.stats, cardsPlayed },
   };
 
@@ -11585,6 +11807,13 @@ export function resolvePlayCard(
     return state;
   }
   if (card.type === 'ally' && !canEnterLtLocation(player, targetLocationIndex, 'ally')) {
+    return state;
+  }
+  if (
+    card.requiresLocation &&
+    isNewVillainId(player.villainId) &&
+    !canNewVillainPlayCardAtLocation(player, card, targetLocationIndex)
+  ) {
     return state;
   }
 
@@ -12039,40 +12268,96 @@ export function resolvePlayCard(
       }
     }
 
-    // Official Jafar Magic Lamp: find Genie from Fate deck/discard and play him to Cave of Wonders
+    // Official Jafar Magic Lamp: find Genie ANYWHERE (Fate deck, Fate discard, other Hero location, or hypnotized Ally) and play him as a Hero to Cave of Wonders (loc 3)
     if (card.effectKey === 'magic_lamp') {
-      const genieAlreadyInRealm = locations.some(
-        (l) =>
-          l.heroes.some((h) => h.defId === 'jf_f_genie') ||
-          l.allies.some((a) => a.defId === 'jf_f_genie')
-      );
-      if (!genieAlreadyInRealm) {
-        let fateDeck = [...player.fateDeck];
-        const fateDiscard = [...player.fateDiscard];
-        let genieCard: FateCardInstance | undefined;
-        const deckIdx = fateDeck.findIndex((f) => f.defId === 'jf_f_genie');
-        if (deckIdx >= 0) {
-          genieCard = fateDeck.splice(deckIdx, 1)[0];
-          const sh = shuffleWithSeed(fateDeck, rngSeed);
-          fateDeck = sh.shuffled;
-          rngSeed = sh.nextSeed;
-        } else {
-          const discIdx = fateDiscard.findIndex((f) => f.defId === 'jf_f_genie');
-          if (discIdx >= 0) {
-            genieCard = fateDiscard.splice(discIdx, 1)[0];
-          }
-        }
-        player = { ...player, fateDeck, fateDiscard };
-        if (genieCard) {
-          locations[3].heroes.push({
-            ...genieCard,
+      let fateDeck = [...player.fateDeck];
+      const fateDiscard = [...player.fateDiscard];
+      let genieToPlace: FateCardInstance | undefined;
+      let genieAlreadyAtCave = false;
+
+      // 1. Search Fate deck first
+      const deckIdx = fateDeck.findIndex((f) => f.defId === 'jf_f_genie');
+      if (deckIdx >= 0) {
+        const found = fateDeck.splice(deckIdx, 1)[0];
+        const sh = shuffleWithSeed(fateDeck, rngSeed);
+        fateDeck = sh.shuffled;
+        rngSeed = sh.nextSeed;
+        genieToPlace = {
+          ...found,
+          sizeState: 'normal',
+          strengthMod: 0,
+          attachedItems: [],
+          stolenItems: [],
+        };
+      }
+
+      // 2. Else search Fate discard
+      if (!genieToPlace) {
+        const discIdx = fateDiscard.findIndex((f) => f.defId === 'jf_f_genie');
+        if (discIdx >= 0) {
+          const found = fateDiscard.splice(discIdx, 1)[0];
+          genieToPlace = {
+            ...found,
             sizeState: 'normal',
             strengthMod: 0,
             attachedItems: [],
             stolenItems: [],
-          });
-          logMsg += ' ¡Invoca al Genio en la Cueva de las Maravillas!';
+          };
         }
+      }
+
+      // 3. Else search Jafar's board — Heroes first (preserving Fate attachedItems)
+      if (!genieToPlace) {
+        for (let li = 0; li < locations.length; li++) {
+          const hIdx = locations[li].heroes.findIndex((h) => h.defId === 'jf_f_genie');
+          if (hIdx >= 0) {
+            if (li === 3) {
+              genieAlreadyAtCave = true;
+            } else {
+              genieToPlace = locations[li].heroes.splice(hIdx, 1)[0];
+            }
+            break;
+          }
+        }
+      }
+
+      // 4. Else search Jafar's board — Allies (if Genie was previously Hypnotized!)
+      if (!genieToPlace && !genieAlreadyAtCave) {
+        for (let li = 0; li < locations.length; li++) {
+          const aIdx = locations[li].allies.findIndex((a) => a.defId === 'jf_f_genie');
+          if (aIdx >= 0) {
+            const allyGenie = locations[li].allies.splice(aIdx, 1)[0];
+            if (allyGenie.attachedItems && allyGenie.attachedItems.length > 0) {
+              villainDiscard.push(...allyGenie.attachedItems);
+            }
+            const fallbackDef = VILLAINS.jafar.fateDeck.find((f) => f.defId === 'jf_f_genie');
+            const baseFate: FateCardInstance = allyGenie.originalFateCard
+              ? { ...allyGenie.originalFateCard }
+              : {
+                  uid: allyGenie.uid,
+                  defId: 'jf_f_genie',
+                  name: fallbackDef?.name ?? allyGenie.name,
+                  type: 'hero',
+                  strength: fallbackDef?.strength ?? allyGenie.strength ?? 6,
+                  description: fallbackDef?.description ?? '',
+                  effectKey: fallbackDef?.effectKey,
+                };
+            genieToPlace = {
+              ...baseFate,
+              sizeState: 'normal',
+              strengthMod: 0,
+              attachedItems: [],
+              stolenItems: [],
+            };
+            break;
+          }
+        }
+      }
+
+      player = { ...player, fateDeck, fateDiscard };
+      if (genieToPlace) {
+        locations[3].heroes.push(genieToPlace);
+        logMsg += ' ¡Invoca al Genio en la Cueva de las Maravillas!';
       }
     }
 
@@ -13287,9 +13572,11 @@ export function resolvePlayCard(
             const removed = locations[t.locIdx].heroes.find((h) => h.uid === t.hero.uid);
             if (removed) {
               locations[t.locIdx].heroes = locations[t.locIdx].heroes.filter((h) => h.uid !== t.hero.uid);
+              const disc = collectHeroDiscardPiles(removed);
+              villainDiscard.push(...disc.villainCards);
               player = {
                 ...player,
-                fateDiscard: [...player.fateDiscard, { ...removed, attachedItems: [], stolenItems: [] }],
+                fateDiscard: [...player.fateDiscard, ...disc.fateCards],
               };
               logMsg = `Juega ${card.name}: derrota a ${removed.name} (Fuerza 1).`;
             }
@@ -13348,12 +13635,11 @@ export function resolvePlayCard(
         for (const loc of locations) {
           for (const h of loc.heroes) {
             if (h.effectKey === 'lt_ball_gown_cinderella') defeatedBallGown = true;
+            const disc = collectHeroDiscardPiles(h);
+            villainDiscard.push(...disc.villainCards);
             player = {
               ...player,
-              fateDiscard: [
-                ...player.fateDiscard,
-                { ...h, trapped: false, attachedItems: [], stolenItems: [] },
-              ],
+              fateDiscard: [...player.fateDiscard, ...disc.fateCards],
             };
             defeatedCount++;
           }
@@ -13384,11 +13670,10 @@ export function resolvePlayCard(
             locations[pick.locIdx].heroes = locations[pick.locIdx].heroes.filter(
               (h) => h.uid !== pick.hero.uid
             );
+            const disc = collectHeroDiscardPiles(pick.hero);
+            villainDiscard.push(...disc.villainCards);
             const fDeck = [...player.fateDeck];
-            const fDisc = [
-              ...player.fateDiscard,
-              { ...pick.hero, trapped: false, attachedItems: [], stolenItems: [] },
-            ];
+            const fDisc = [...player.fateDiscard, ...disc.fateCards];
             let slipNote = '';
             if (pick.hero.effectKey === 'lt_ball_gown_cinderella') {
               const slips = summonLtGlassSlippers(locations, fDeck, fDisc);
@@ -14084,7 +14369,7 @@ export function resolveHookRevealHero(
   targetLocationIndex: number | null
 ): GameState {
   if (!state.pending || state.pending.type !== 'hook_reveal_hero_place') return state;
-  const { playerIndex, mode, hero } = state.pending;
+  const { playerIndex, mode, hero, resumePending } = state.pending;
   const targetPlayer = state.players[playerIndex];
 
   if (targetLocationIndex === null) {
@@ -14098,7 +14383,7 @@ export function resolveHookRevealHero(
       {
         ...state,
         players,
-        pending: null,
+        pending: resumePending ?? null,
       },
       playerIndex,
       `¡Condición Obsesión! Descarta a ${hero.name}.`,
@@ -14121,12 +14406,12 @@ export function resolveHookRevealHero(
   };
   const players = replacePlayer(state.players, playerIndex, updatedPlayer);
 
-  const prefix = mode === 'obsession' ? '¡Condición Obsesión!' : 'Rival Digno:';
+  const prefix = mode === 'obsession' ? '¡Condición Obsesión!' : 'Oponente Digno:';
   const next = appendLog(
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
     },
     playerIndex,
     `${prefix} coloca a ${hero.name} en ${destLoc.name}.`,
@@ -14205,6 +14490,8 @@ export function resolveHypnotizeHero(
   if (player.power < cost) return state;
 
   const returnedStolen = hero.stolenItems ?? [];
+  const { toLocationItems: stolenToLoc, toVillainDiscard: stolenToDiscard } =
+    splitReturnedStolenItems(returnedStolen);
   const cleanFate: FateCardInstance = {
     ...hero,
     storedPower: 0,
@@ -14235,7 +14522,7 @@ export function resolveHypnotizeHero(
           ...l,
           heroes: l.heroes.filter((h) => h.uid !== heroUid),
           allies: [...l.allies, hypnotizedAlly],
-          items: [...l.items, ...returnedStolen],
+          items: [...l.items, ...stolenToLoc],
         }
       : { ...l }
   );
@@ -14250,7 +14537,7 @@ export function resolveHypnotizeHero(
       ...player,
       power: player.power - cost + (hero.storedPower ?? 0),
       hand: player.hand.filter((c) => c.uid !== cardUid),
-      villainDiscard: [...player.villainDiscard, card],
+      villainDiscard: [...player.villainDiscard, card, ...stolenToDiscard],
       locations,
       fateDiscard,
     },
@@ -14303,12 +14590,14 @@ export function resolveSnakeAmI(
 
   const cost = getEffectiveCardCost(player, card);
   const returnedStolen = hero.stolenItems ?? [];
+  const { toLocationItems: stolenToLoc, toVillainDiscard: stolenToDiscard } =
+    splitReturnedStolenItems(returnedStolen);
   const locations = player.locations.map((l, idx) =>
     idx === locationIndex
       ? {
           ...l,
           heroes: l.heroes.filter((h) => h.uid !== heroUid),
-          items: [...l.items, ...returnedStolen],
+          items: [...l.items, ...stolenToLoc],
         }
       : { ...l }
   );
@@ -14340,7 +14629,7 @@ export function resolveSnakeAmI(
       ...player,
       power: player.power - cost + (hero.storedPower ?? 0),
       hand: player.hand.filter((c) => c.uid !== cardUid),
-      villainDiscard: [...player.villainDiscard, card],
+      villainDiscard: [...player.villainDiscard, card, ...stolenToDiscard],
       locations,
       fateDeck,
       fateDiscard,
@@ -16480,7 +16769,7 @@ export function resolveVanityScry(
   keepOrderedUids: string[]
 ): GameState {
   if (!state.pending || state.pending.type !== 'vanity_scry_cards') return state;
-  const { playerIndex, topThree } = state.pending;
+  const { playerIndex, topThree, resumePending } = state.pending;
   const opp = state.players[playerIndex];
 
   const discardSet = new Set(discardUids);
@@ -16511,7 +16800,7 @@ export function resolveVanityScry(
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
     },
     playerIndex,
     `¡Condición Vanidad! Descarta ${pluralize(discarded.length, 'carta', 'cartas')} y devuelve ${keptOrdered.length} a la cima del mazo.`,
@@ -17133,13 +17422,13 @@ export function resolveCaneAction(
 
 export function resolveTerrorRecover(state: GameState, recoverCardUid: string): GameState {
   if (!state.pending || state.pending.type !== 'terror_recover_card') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const recovered = opp.villainDiscard.find(
     (c) => c.uid === recoverCardUid && (c.type === 'ally' || c.type === 'effect')
   );
-  if (!condCard || !recovered) return { ...state, pending: null };
+  if (!condCard || !recovered) return { ...state, pending: resumePending ?? null };
 
   const updatedOpp: PlayerState = {
     ...opp,
@@ -17156,7 +17445,7 @@ export function resolveTerrorRecover(state: GameState, recoverCardUid: string): 
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -17167,12 +17456,12 @@ export function resolveTerrorRecover(state: GameState, recoverCardUid: string): 
 
 export function resolveDesperationPick(state: GameState, fortuneCardUid: string): GameState {
   if (!state.pending || state.pending.type !== 'desperation_pick_fortune') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const opp = state.players[playerIndex];
   const condCard = opp.hand.find((c) => c.uid === conditionCardUid);
   const fortunePool = opp.fortunePile ?? [];
   const picked = fortunePool.find((c) => c.uid === fortuneCardUid);
-  if (!condCard || !picked) return { ...state, pending: null };
+  if (!condCard || !picked) return { ...state, pending: resumePending ?? null };
 
   const updatedOpp: PlayerState = {
     ...opp,
@@ -17187,7 +17476,7 @@ export function resolveDesperationPick(state: GameState, fortuneCardUid: string)
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -17377,6 +17666,9 @@ function startFateAgainstTarget(
   const player = state.players[pIdx];
   let opp = state.players[oppIdx];
   if (!player || !opp || oppIdx === pIdx) return state;
+  if (state.players.length >= 5) {
+    state = { ...state, fateTokenHolderIndex: oppIdx };
+  }
 
   let rngSeed = state.rngSeed;
   let dragonBonus = 0;
@@ -17385,13 +17677,13 @@ function startFateAgainstTarget(
   const powerGained = [...state.stats.powerGained];
 
   // Official Dragon Form: "If a Fate action targets you before your next turn, gain 3 Power."
+  // Persists across multiple Fate actions until reset at the start of Maleficent's next turn.
   if ((opp.dragonFormFateBonusCount ?? 0) > 0) {
     const rawBonus = 3 * (opp.dragonFormFateBonusCount ?? 0);
     dragonBonus = computePowerGainWithModifiers(opp, rawBonus).actual;
     opp = {
       ...opp,
       power: opp.power + dragonBonus,
-      dragonFormFateBonusCount: 0,
     };
     powerGained[oppIdx] += dragonBonus;
   }
@@ -17916,6 +18208,12 @@ export function resolveFateTargetSelection(state: GameState, targetPlayerIndex: 
   ) {
     return state;
   }
+  const hasOtherValidTarget = state.players.some(
+    (_, idx) => idx !== pIdx && !isPlayerProtectedByFateToken(state, idx)
+  );
+  if (hasOtherValidTarget && isPlayerProtectedByFateToken(state, targetPlayerIndex)) {
+    return state;
+  }
   return startFateAgainstTarget(state, pIdx, targetPlayerIndex, state.pending.slotId);
 }
 
@@ -18317,12 +18615,12 @@ export function resolveFateChoice(
     } else if (enteredHero.effectKey === 'flora_reveal_hand') {
       msg += ` ¡Flora obliga a ${target.name} a jugar con su mano revelada hasta ser derrotada!`;
     } else if (enteredHero.effectKey === 'fauna_discard_dreamless') {
-      // Official Fauna: "When Fauna is played, you may discard Dreamless Sleep from her location."
+      // Official Fauna: "When Fauna is played, you may discard Dreamless Sleep from her location." (1 copy only)
       if (heroExtras.discardDreamlessSleep !== false) {
-        const dsHere = destLoc.curses.filter((c) => c.effectKey === 'curse_dreamless_sleep');
-        if (dsHere.length > 0) {
-          destLoc.curses = destLoc.curses.filter((c) => c.effectKey !== 'curse_dreamless_sleep');
-          targetVillainDiscard.push(...dsHere);
+        const dsIdx = destLoc.curses.findIndex((c) => c.effectKey === 'curse_dreamless_sleep');
+        if (dsIdx >= 0) {
+          const [removedCurse] = destLoc.curses.splice(dsIdx, 1);
+          targetVillainDiscard.push(removedCurse);
           msg += ` Fauna descarta Sueño sin Ensueños de ${destLoc.name}.`;
         }
       }
@@ -18879,6 +19177,35 @@ export function resolveFateChoice(
           toL.heroes.push(movedHero);
           msg += ` Nala mueve a ${movedHero.name} a ${toL.name}.`;
         }
+      } else if (actor.isAi) {
+        const unlockedIdxs = locations
+          .map((l, idx) => (!l.locked ? idx : -1))
+          .filter((idx) => idx >= 0);
+        const heroOptions: Array<{ fromLocIdx: number; hero: FateCardInstance }> = [];
+        locations.forEach((l, li) => {
+          l.heroes.forEach((h) => {
+            if (h.uid !== enteredHero.uid) heroOptions.push({ fromLocIdx: li, hero: h });
+          });
+        });
+        const bestHero = heroOptions.sort((a, b) => (b.hero.strength ?? 0) - (a.hero.strength ?? 0))[0];
+        if (bestHero && unlockedIdxs.length > 1) {
+          const bestDest =
+            unlockedIdxs
+              .filter((idx) => idx !== bestHero.fromLocIdx)
+              .sort((a, b) => {
+                const aScore = (locations[a].heroes.length === 0 ? 15 : 0) + (a === target.currentLocation ? 8 : 0);
+                const bScore = (locations[b].heroes.length === 0 ? 15 : 0) + (b === target.currentLocation ? 8 : 0);
+                return bScore - aScore;
+              })[0];
+          if (bestDest !== undefined) {
+            const hIdx = locations[bestHero.fromLocIdx].heroes.findIndex((h) => h.uid === bestHero.hero.uid);
+            if (hIdx >= 0) {
+              const [movedHero] = locations[bestHero.fromLocIdx].heroes.splice(hIdx, 1);
+              locations[bestDest].heroes.push(movedHero);
+              msg += ` Nala mueve a ${movedHero.name} a ${locations[bestDest].name}.`;
+            }
+          }
+        }
       }
     } else if (enteredHero.effectKey === 'yzma_pacha' && targetYzmaFateDecks) {
       const idxs = heroExtras.yzmaPachaDeckIndices;
@@ -19383,10 +19710,14 @@ export function resolveFateChoice(
           msg += ` Jaq descarta ${rem.name}.`;
         }
       } else if (destLoc.items.length > 0) {
-        if (actor.isAi) {
+        const ltControls = Boolean(state.pending?.type === 'fate_choose' && state.pending.ltViciousJokesActive);
+        const controllerIsAi = ltControls ? target.isAi : actor.isAi;
+        if (controllerIsAi) {
           const prio = (i: CardInstance) =>
             i.effectKey === 'lt_wedding_bells' ? 40 : i.effectKey === 'lt_invitation' ? 30 : 10;
-          const sorted = [...destLoc.items].sort((a, b) => prio(b) - prio(a));
+          const sorted = [...destLoc.items].sort((a, b) =>
+            ltControls ? prio(a) - prio(b) : prio(b) - prio(a)
+          );
           const rem = sorted[0];
           destLoc.items = destLoc.items.filter((i) => i.uid !== rem.uid);
           targetVillainDiscard.push(rem);
@@ -19394,7 +19725,7 @@ export function resolveFateChoice(
         } else {
           nextPending = {
             type: 'lt_jaq_discard_item',
-            actorPlayerIndex: pIdx,
+            actorPlayerIndex: ltControls ? targetPlayerIndex : pIdx,
             ltPlayerIndex: targetPlayerIndex,
             locationIndex: destIdx,
             resumePending: nextPending,
@@ -19471,6 +19802,48 @@ export function resolveFateChoice(
             }
           }
         }
+      } else if (actor.isAi) {
+        const unlocked = locations.map((l, i) => (!l.locked ? i : -1)).filter((i) => i >= 0);
+        const candidates: Array<{ fromLocIdx: number; hero: FateCardInstance }> = [];
+        locations.forEach((l, li) => {
+          l.heroes.forEach((h) => {
+            if (h.uid !== enteredHero.uid) candidates.push({ fromLocIdx: li, hero: h });
+          });
+        });
+        const best = candidates.sort((a, b) => {
+          const aPri = a.hero.effectKey === 'gaston_beast' ? 50 : (a.hero.strength ?? 0);
+          const bPri = b.hero.effectKey === 'gaston_beast' ? 50 : (b.hero.strength ?? 0);
+          return bPri - aPri;
+        })[0];
+        if (best && unlocked.length > 1) {
+          const toLocIdx = unlocked
+            .filter((idx) => idx !== best.fromLocIdx)
+            .sort((a, b) => {
+              const aScore =
+                (best.hero.effectKey === 'gaston_beast' ? locations[a].allies.length * 25 : 0) +
+                (locations[a].heroes.length === 0 ? 15 : 0) +
+                (locations[a].obstacles ?? 0) * 3;
+              const bScore =
+                (best.hero.effectKey === 'gaston_beast' ? locations[b].allies.length * 25 : 0) +
+                (locations[b].heroes.length === 0 ? 15 : 0) +
+                (locations[b].obstacles ?? 0) * 3;
+              return bScore - aScore;
+            })[0];
+          if (toLocIdx !== undefined) {
+            const hIdx = locations[best.fromLocIdx].heroes.findIndex((h) => h.uid === best.hero.uid);
+            if (hIdx >= 0) {
+              const [movedH] = locations[best.fromLocIdx].heroes.splice(hIdx, 1);
+              locations[toLocIdx].heroes.push(movedH);
+              msg += ` Lumière mueve a ${movedH.name} a ${locations[toLocIdx].name}.`;
+              if (movedH.effectKey === 'gaston_beast' && locations[toLocIdx].allies.length > 0) {
+                const pushed = autoPushGastonAlliesFromBeast(locations, toLocIdx);
+                if (pushed.length > 0) {
+                  msg += ` La Bestia expulsa a ${pushed.join(', ')}.`;
+                }
+              }
+            }
+          }
+        }
       }
     } else if (enteredHero.effectKey === 'gaston_mrs_potts') {
       if (heroExtras.gastonMrsPottsMoves && heroExtras.gastonMrsPottsMoves.length > 0) {
@@ -19510,6 +19883,54 @@ export function resolveFateChoice(
         }
         if (movedNotes.length > 0) {
           msg += ` Sra. Potts y Chip reubican: ${movedNotes.join(', ')}.`;
+        }
+      } else if (actor.isAi) {
+        const unlocked = locations.map((l, i) => (!l.locked ? i : -1)).filter((i) => i >= 0);
+        if (unlocked.length > 1) {
+          const movedNotes: string[] = [];
+          const movableHeroes: Array<{ fromLocIdx: number; hero: FateCardInstance }> = [];
+          locations.forEach((l, li) => {
+            l.heroes.forEach((h) => {
+              if (h.uid !== enteredHero.uid) movableHeroes.push({ fromLocIdx: li, hero: h });
+            });
+          });
+          movableHeroes.sort((a, b) => {
+            const aPri = a.hero.effectKey === 'gaston_beast' ? 50 : (a.hero.strength ?? 0);
+            const bPri = b.hero.effectKey === 'gaston_beast' ? 50 : (b.hero.strength ?? 0);
+            return bPri - aPri;
+          });
+          for (const item of movableHeroes) {
+            const toLocIdx = unlocked
+              .filter((idx) => idx !== item.fromLocIdx)
+              .sort((a, b) => {
+                const aScore =
+                  (item.hero.effectKey === 'gaston_beast' ? locations[a].allies.length * 25 : 0) +
+                  (locations[a].heroes.length === 0 ? 15 : 0) +
+                  (locations[a].obstacles ?? 0) * 3;
+                const bScore =
+                  (item.hero.effectKey === 'gaston_beast' ? locations[b].allies.length * 25 : 0) +
+                  (locations[b].heroes.length === 0 ? 15 : 0) +
+                  (locations[b].obstacles ?? 0) * 3;
+                return bScore - aScore;
+              })[0];
+            if (toLocIdx !== undefined && locations[toLocIdx].heroes.length === 0) {
+              const hIdx = locations[item.fromLocIdx].heroes.findIndex((h) => h.uid === item.hero.uid);
+              if (hIdx >= 0) {
+                const [movedH] = locations[item.fromLocIdx].heroes.splice(hIdx, 1);
+                locations[toLocIdx].heroes.push(movedH);
+                movedNotes.push(`${movedH.name} → ${locations[toLocIdx].name}`);
+                if (movedH.effectKey === 'gaston_beast' && locations[toLocIdx].allies.length > 0) {
+                  const pushed = autoPushGastonAlliesFromBeast(locations, toLocIdx);
+                  if (pushed.length > 0) {
+                    movedNotes.push(`Bestia expulsa ${pushed.join(', ')}`);
+                  }
+                }
+              }
+            }
+          }
+          if (movedNotes.length > 0) {
+            msg += ` Sra. Potts y Chip reubican: ${movedNotes.join(', ')}.`;
+          }
         }
       }
     } else if (enteredHero.effectKey === 'syn_elastigirl') {
@@ -19622,26 +20043,26 @@ export function resolveFateChoice(
       chosen.effectKey === 'prophecy_attach' ||
       chosen.effectKey === 'frying_pan_attach' ||
       chosen.effectKey === 'hk_dyrnwyn' ||
-      chosen.effectKey === 'syn_force_field')
+      chosen.effectKey === 'syn_force_field' ||
+      chosen.effectKey === 'tet_f_shield')
   ) {
-    const requiresNoItems =
-      chosen.effectKey === 'sword_of_truth_attach' || chosen.effectKey === 'prophecy_attach';
-    const isHeroEligible = (h: FateCardInstance) =>
-      !requiresNoItems || (h.attachedItems ?? []).length === 0;
+    const isHeroEligible = (loc: LocationState, h: FateCardInstance) =>
+      isHeroEligibleForFateAttachment(target, loc, h, chosen.effectKey);
 
     let destHero: FateCardInstance | undefined;
     if (targetHeroUid) {
       for (const l of locations) {
-        destHero = l.heroes.find((h) => h.uid === targetHeroUid && isHeroEligible(h));
+        destHero = l.heroes.find((h) => h.uid === targetHeroUid && isHeroEligible(l, h));
         if (destHero) break;
       }
     }
     if (!destHero) {
-      destHero = locations[targetLocationIndex].heroes.find(isHeroEligible);
+      const tLoc = locations[targetLocationIndex];
+      destHero = tLoc.heroes.find((h) => isHeroEligible(tLoc, h));
     }
     if (!destHero) {
       for (const l of locations) {
-        const match = l.heroes.find(isHeroEligible);
+        const match = l.heroes.find((h) => isHeroEligible(l, h));
         if (match) {
           destHero = match;
           break;
@@ -19679,6 +20100,8 @@ export function resolveFateChoice(
         logMsg = `Destino: vincula Dyrnwyn a ${destHero.name} (+2 de Fuerza; se requieren al menos 2 Aliados para vencerle).`;
       } else if (chosen.effectKey === 'syn_force_field') {
         logMsg = `Destino: vincula Campo de Fuerza a ${destHero.name} (evita su próxima derrota y se descarta en su lugar).`;
+      } else if (chosen.effectKey === 'tet_f_shield') {
+        logMsg = `Destino: vincula Shield a ${destHero.name} (+1 de Fuerza).`;
       } else if (chosen.effectKey === 'makeshift_balloon') {
         logMsg = `Destino: vincula Globo Improvisado a ${destHero.name} (+2 de Fuerza).`;
         const moveTo = extras.makeshiftBalloon?.toLocIdx;
@@ -19744,9 +20167,11 @@ export function resolveFateChoice(
       }
     } else {
       targetFateDiscard.push(chosen);
+      const requiresNoItems =
+        chosen.effectKey === 'sword_of_truth_attach' || chosen.effectKey === 'prophecy_attach';
       logMsg = requiresNoItems
         ? `Destino: juega ${chosen.name}, pero no hay Héroes sin Objetos vinculados.`
-        : `Destino: juega ${chosen.name}, pero no hay Héroes en el Reino al cual vincularlo.`;
+        : `Destino: juega ${chosen.name}, pero no hay Héroes elegibles en el Reino al cual vincularlo.`;
     }
   } else {
     // Fate Effect
@@ -21164,6 +21589,27 @@ export function resolveFateChoice(
           locations[mv.toLocIdx].allies.push(ally);
           logMsg = `Destino: Dulce Ruiseñor mueve a ${ally.name} a ${locations[mv.toLocIdx].name}.`;
         }
+      } else if (actor.isAi && !state.pending.ltViciousJokesActive) {
+        const allyEntries: Array<{ fromLocIdx: number; ally: CardInstance }> = [];
+        locations.forEach((l, li) => {
+          l.allies.forEach((a) => allyEntries.push({ fromLocIdx: li, ally: a }));
+        });
+        const bestAlly = allyEntries.sort((a, b) => {
+          const aScore = (a.fromLocIdx === 3 ? 50 : 0) + (a.ally.effectKey?.includes('ball_gown') ? 30 : 10);
+          const bScore = (b.fromLocIdx === 3 ? 50 : 0) + (b.ally.effectKey?.includes('ball_gown') ? 30 : 10);
+          return bScore - aScore;
+        })[0];
+        if (bestAlly) {
+          const toLocIdx = [0, 1, 2, 3].find((i) => i !== bestAlly.fromLocIdx && !locations[i].locked);
+          if (toLocIdx !== undefined) {
+            const aIdx = locations[bestAlly.fromLocIdx].allies.findIndex((a) => a.uid === bestAlly.ally.uid);
+            if (aIdx >= 0) {
+              const [ally] = locations[bestAlly.fromLocIdx].allies.splice(aIdx, 1);
+              locations[toLocIdx].allies.push(ally);
+              logMsg = `Destino: Dulce Ruiseñor mueve a ${ally.name} a ${locations[toLocIdx].name}.`;
+            }
+          }
+        }
       }
       if (!logMsg) {
         logMsg = 'Destino: Dulce Ruiseñor (sin Aliado para mover).';
@@ -21186,6 +21632,43 @@ export function resolveFateChoice(
               const [luc] = locations[lucIdx].allies.splice(li, 1);
               locations[bb.toLocIdx].allies.push(luc);
               logMsg += ` Bruno atrae a Lucifer a ${locations[bb.toLocIdx].name}.`;
+            }
+          }
+        }
+      } else if (actor.isAi && !state.pending.ltViciousJokesActive) {
+        const trappedEntries: Array<{ fromLocIdx: number; hero: FateCardInstance }> = [];
+        locations.forEach((l, li) => {
+          l.heroes.forEach((h) => {
+            if (h.trapped) trappedEntries.push({ fromLocIdx: li, hero: h });
+          });
+        });
+        const bestHero = trappedEntries.sort((a, b) => (b.hero.strength ?? 0) - (a.hero.strength ?? 0))[0];
+        if (bestHero) {
+          const destIdx =
+            locations
+              .map((l, i) => (!l.locked ? i : -1))
+              .filter((i) => i >= 0)
+              .sort((a, b) => {
+                const aScore = (locations[a].heroes.length === 0 ? 15 : 0) + (a === 3 ? 10 : 0);
+                const bScore = (locations[b].heroes.length === 0 ? 15 : 0) + (b === 3 ? 10 : 0);
+                return bScore - aScore;
+              })[0] ?? bestHero.fromLocIdx;
+          const hIdx = locations[bestHero.fromLocIdx].heroes.findIndex((h) => h.uid === bestHero.hero.uid);
+          if (hIdx >= 0) {
+            const [hero] = locations[bestHero.fromLocIdx].heroes.splice(hIdx, 1);
+            hero.trapped = false;
+            locations[destIdx].heroes.push(hero);
+            logMsg = `Destino: Bibbidi-Bobbidi-Boo libera a ${hero.name} y lo mueve a ${locations[destIdx].name}.`;
+            if (hero.effectKey === 'lt_bruno') {
+              const lucIdx = locations.findIndex((l) =>
+                l.allies.some((a) => a.effectKey === 'lt_lucifer')
+              );
+              if (lucIdx >= 0 && lucIdx !== destIdx) {
+                const li = locations[lucIdx].allies.findIndex((a) => a.effectKey === 'lt_lucifer');
+                const [luc] = locations[lucIdx].allies.splice(li, 1);
+                locations[destIdx].allies.push(luc);
+                logMsg += ` Bruno atrae a Lucifer a ${locations[destIdx].name}.`;
+              }
             }
           }
         }
@@ -21736,12 +22219,13 @@ export function resolveFateChoice(
     fatesDealt[pIdx] += 1;
   }
 
+  const finalPending = nextPending ?? state.pending.resumePending ?? null;
   let afterFate: GameState = appendLog(
     {
       ...state,
       players,
       rngSeed,
-      pending: nextPending,
+      pending: finalPending,
       stats: { ...state.stats, fatesDealt },
     },
     pIdx,
@@ -21808,6 +22292,8 @@ export function resolveVanquish(
       usedAllies.push({ locIdx: match.locIdx, ally: match.ally });
     }
   }
+
+  totalStrength += getNewVillainVanquishBonus(player, locationIndex, usedAllies);
 
   const requiredStrength = getHeroEffectiveStrength(loc, hero, player);
   const minAllies =
@@ -21885,6 +22371,8 @@ export function resolveVanquish(
   let returnedStolenItems: CardInstance[] = [];
   let returnedPower = 0;
 
+  let robinDefeatNote = '';
+  let stolenItemsToDiscard: CardInstance[] = [];
   if (shieldedByRafikiStick) {
     const liveHero = locations[locationIndex].heroes.find((h) => h.uid === heroUid);
     if (liveHero && liveHero.attachedItems) {
@@ -21907,7 +22395,13 @@ export function resolveVanquish(
     locations[locationIndex].heroes = locations[locationIndex].heroes.filter((h) => h.uid !== heroUid);
     returnedStolenItems = hero.stolenItems ?? [];
     if (returnedStolenItems.length > 0) {
-      locations[locationIndex].items.push(...returnedStolenItems);
+      const { toLocationItems, toVillainDiscard } = splitReturnedStolenItems(returnedStolenItems);
+      if (toLocationItems.length > 0) {
+        locations[locationIndex].items.push(...toLocationItems);
+      }
+      if (toVillainDiscard.length > 0) {
+        stolenItemsToDiscard = toVillainDiscard;
+      }
     }
 
     // 2. Return any storedPower on the defeated Hero (Little John / Steal from the Rich)
@@ -21915,9 +22409,61 @@ export function resolveVanquish(
     if (returnedPower > 0) {
       power += returnedPower;
     }
+
+    // 2B. Maid Marian (summon_robin_on_defeat): resolve BEFORE Golden Arrow, including if Robin Hood is already on the board!
+    if (hero.effectKey === 'summon_robin_on_defeat') {
+      let robinCard: FateCardInstance | undefined;
+      let robinAlreadyHere = false;
+      for (let li = 0; li < locations.length; li++) {
+        const rIdx = locations[li].heroes.findIndex((h) => h.effectKey === 'robin_tax_drain');
+        if (rIdx >= 0) {
+          if (li === locationIndex) {
+            robinAlreadyHere = true;
+          } else {
+            robinCard = locations[li].heroes.splice(rIdx, 1)[0];
+          }
+          break;
+        }
+      }
+      if (!robinCard && !robinAlreadyHere) {
+        const deckIdx = fateDeck.findIndex((f) => f.effectKey === 'robin_tax_drain');
+        if (deckIdx >= 0) {
+          robinCard = fateDeck.splice(deckIdx, 1)[0];
+          const sh = shuffleWithSeed(fateDeck, rngSeed);
+          fateDeck = sh.shuffled;
+          rngSeed = sh.nextSeed;
+        } else {
+          const discIdx = fateDiscard.findIndex((f) => f.effectKey === 'robin_tax_drain');
+          if (discIdx >= 0) {
+            robinCard = fateDiscard.splice(discIdx, 1)[0];
+          }
+        }
+      }
+      if (robinCard) {
+        locations[locationIndex].heroes.push({
+          ...robinCard,
+          attachedItems: [...(robinCard.attachedItems ?? [])],
+          bindingContracts: [...(robinCard.bindingContracts ?? [])],
+          mortalityPotions: [...(robinCard.mortalityPotions ?? [])],
+        });
+        robinDefeatNote += ` ¡Lady Marian invoca a Robin Hood en ${loc.name}!`;
+        const warrants = locations[locationIndex].items.filter(
+          (i) => i.effectKey === 'warrant_tax'
+        );
+        if (warrants.length > 0) {
+          const pWithRobin = { ...player, locations };
+          let wGain = 0;
+          for (let w = 0; w < warrants.length; w++) {
+            wGain += computePowerGainWithModifiers(pWithRobin, 2).actual;
+          }
+          power += wGain;
+          robinDefeatNote += ` Orden de Arresto otorga +${wGain} de Poder.`;
+        }
+      }
+    }
   }
 
-  // 3. Check Golden Arrow, Spinning Wheel & Nessus triggers (after removing defeated Hero!)
+  // 3. Check Golden Arrow, Spinning Wheel & Nessus triggers (after Maid Marian's Robin Hood summon!)
   const playerPostDefeat: PlayerState = { ...player, locations };
   let goldenArrowPower = 0;
   if (!heroDefeatBlocked) {
@@ -21957,7 +22503,7 @@ export function resolveVanquish(
   const oogieChosenRoll = Boolean(state.pending.oogieChosenRoll);
   const discardedVillainCards: CardInstance[] = heroDefeatBlocked
     ? [...extraCardDiscards]
-    : [...extraCardDiscards, ...heroPotionsToDiscard, ...heroZeroPointsToDiscard];
+    : [...extraCardDiscards, ...stolenItemsToDiscard, ...heroPotionsToDiscard, ...heroZeroPointsToDiscard];
   const returnedHypnotizedFates: FateCardInstance[] = [];
   const savedByBowNames: string[] = [];
   const persistedAllyNames: string[] = [];
@@ -22040,15 +22586,45 @@ export function resolveVanquish(
         returnedHydraNames.push(currentAlly.name);
         continue;
       }
-      const saveItemIdx = (currentAlly.attachedItems ?? []).findIndex(
-        (i) => i.effectKey === 'bow_and_arrows' || i.effectKey === 'cruella_poker'
+      const attachedBowItems = (currentAlly.attachedItems ?? []).filter(
+        (i) => i.effectKey === 'bow_and_arrows'
       );
-      if (saveItemIdx >= 0) {
-        // Bow and Arrows / Fireplace Poker: discard the attached Item instead of the Ally!
-        const saveItem = currentAlly.attachedItems!.splice(saveItemIdx, 1)[0];
+      const pokerIdx = (currentAlly.attachedItems ?? []).findIndex(
+        (i) => i.effectKey === 'cruella_poker'
+      );
+      if (attachedBowItems.length > 0) {
+        // Bow and Arrows: discard ALL attached copies of Bow and Arrows instead of the Ally!
+        currentAlly.attachedItems = (currentAlly.attachedItems ?? []).filter(
+          (i) => i.effectKey !== 'bow_and_arrows'
+        );
+        discardedVillainCards.push(...attachedBowItems);
+        savedByBowNames.push(
+          `${currentAlly.name} (${attachedBowItems.map((b) => b.name).join(', ')})`
+        );
+      } else if (pokerIdx >= 0) {
+        // Fireplace Poker: discard the attached Item instead of the Ally!
+        const saveItem = currentAlly.attachedItems!.splice(pokerIdx, 1)[0];
         discardedVillainCards.push(saveItem);
         savedByBowNames.push(`${currentAlly.name} (${saveItem.name})`);
       } else {
+        const nvPreserve = shouldPreserveAllyOnVanquish(
+          player,
+          currentAlly,
+          hero,
+          locIdx,
+          slotId
+        );
+        if (nvPreserve.preserve) {
+          if (nvPreserve.discardAttachedItem && currentAlly.attachedItems && currentAlly.attachedItems.length > 0) {
+            const droppedItem = currentAlly.attachedItems.shift()!;
+            discardedVillainCards.push(droppedItem);
+          }
+          if (nvPreserve.buffStrength) {
+            currentAlly.strengthMod = (currentAlly.strengthMod ?? 0) + nvPreserve.buffStrength;
+          }
+          persistedAllyNames.push(currentAlly.name);
+          continue;
+        }
         locations[locIdx].allies = locations[locIdx].allies.filter((a) => a.uid !== ally.uid);
         if (isScarHyena(currentAlly)) {
           scarDiscardedHyenasByLoc.set(locIdx, (scarDiscardedHyenasByLoc.get(locIdx) ?? 0) + 1);
@@ -22075,9 +22651,9 @@ export function resolveVanquish(
   // 6. Hero defeat destination & Syndrome Omnidroid progression
   fateDiscard.push(...returnedHypnotizedFates);
   let specialDefeatNote =
-    !heroDefeatBlocked && returnedStolenItems.length > 0
+    (!heroDefeatBlocked && returnedStolenItems.length > 0
       ? ` Recupera ${returnedStolenItems.map((i) => i.name).join(', ')}.`
-      : '';
+      : '') + robinDefeatNote;
   if (banzaiPower > 0) {
     specialDefeatNote += ` Banzai otorga +${banzaiPower} de Poder.`;
   }
@@ -22224,48 +22800,7 @@ export function resolveVanquish(
       fateDiscard.push(cleanDefeatedHero);
     }
 
-    // 7. Maid Marian
-    if (hero.effectKey === 'summon_robin_on_defeat') {
-      const robinOnBoard = locations.some((l) =>
-        l.heroes.some((h) => h.effectKey === 'robin_tax_drain')
-      );
-      if (!robinOnBoard) {
-        let robinCard: FateCardInstance | undefined;
-        const deckIdx = fateDeck.findIndex((f) => f.effectKey === 'robin_tax_drain');
-        if (deckIdx >= 0) {
-          robinCard = fateDeck.splice(deckIdx, 1)[0];
-          const sh = shuffleWithSeed(fateDeck, rngSeed);
-          fateDeck = sh.shuffled;
-          rngSeed = sh.nextSeed;
-        } else {
-          const discIdx = fateDiscard.findIndex((f) => f.effectKey === 'robin_tax_drain');
-          if (discIdx >= 0) {
-            robinCard = fateDiscard.splice(discIdx, 1)[0];
-          }
-        }
-        if (robinCard) {
-          locations[locationIndex].heroes.push({
-            ...robinCard,
-            attachedItems: [...(robinCard.attachedItems ?? [])],
-            bindingContracts: [...(robinCard.bindingContracts ?? [])],
-            mortalityPotions: [...(robinCard.mortalityPotions ?? [])],
-          });
-          specialDefeatNote += ` ¡Lady Marian invoca a Robin Hood en ${loc.name}!`;
-          const warrants = locations[locationIndex].items.filter(
-            (i) => i.effectKey === 'warrant_tax'
-          );
-          if (warrants.length > 0) {
-            const pWithRobin = { ...player, locations };
-            let wGain = 0;
-            for (let w = 0; w < warrants.length; w++) {
-              wGain += computePowerGainWithModifiers(pWithRobin, 2).actual;
-            }
-            power += wGain;
-            specialDefeatNote += ` Orden de Arresto otorga +${wGain} de Poder.`;
-          }
-        }
-      }
-    }
+    // 7. Maid Marian (already resolved in Step 2B prior to Golden Arrow)
 
     // 7B. Cheshire Cat
     if (hero.effectKey === 'cheshire_cat_wickets') {
@@ -22786,7 +23321,10 @@ export function resolveMoveAllyOrItem(
   const item = !isMovingOmnidroid
     ? locations[fromLocationIndex].items.find((i) => i.uid === cardUid)
     : undefined;
-  if (!isMovingOmnidroid && !ally && !item) return state;
+  const curse = !isMovingOmnidroid
+    ? locations[fromLocationIndex].curses.find((c) => c.uid === cardUid)
+    : undefined;
+  if (!isMovingOmnidroid && !ally && !item && !curse) return state;
   if (ally && !canEnterLtLocation(player, toLocationIndex, 'ally')) return state;
 
   const isRoadster = Boolean(item && item.effectKey === 'cruella_roadster');
@@ -23018,6 +23556,12 @@ export function resolveMoveAllyOrItem(
         };
       }
     }
+  } else if (curse) {
+    locations[fromLocationIndex].curses = locations[fromLocationIndex].curses.filter(
+      (c) => c.uid !== cardUid
+    );
+    locations[toLocationIndex].curses.push(curse);
+    movedName = curse.name;
   }
 
   if (player.villainId === 'horned_king') {
@@ -24646,7 +25190,7 @@ export function endTurn(state: GameState): GameState {
           const updatedHk: PlayerState = {
             ...nextPlayer,
             locations: locs,
-            villainDiscard: [...nextPlayer.villainDiscard, dropped],
+            villainDiscard: [...nextPlayer.villainDiscard, ...collectAllyDiscardCards(dropped)],
           };
           nextState = appendLog(
             {
@@ -24688,12 +25232,18 @@ export function endTurn(state: GameState): GameState {
     nextState = onNewVillainEndTurn(nextState, pIdx);
   }
 
-  return appendLog(
+  nextState = appendLog(
     nextState,
     nextIdx,
     `Turno ${nextTurnNumber} de ${nextPlayer.name}.`,
     'system'
   );
+
+  if (nextState.status === 'playing' && isNewVillainId(nextPlayer.villainId)) {
+    nextState = onNewVillainStartTurn(nextState, nextIdx);
+  }
+
+  return nextState;
 }
 
 export function confirmLocalHandoff(state: GameState): GameState {
@@ -26725,12 +27275,13 @@ export function resolveCruellaDevilishDefeat(
   const nextLocs = opp.locations.map((l, li) =>
     li === locIdx ? { ...l, heroes: l.heroes.filter((h) => h.uid !== heroUid) } : l
   );
+  const disc = collectHeroDiscardPiles(hero);
   const updated: PlayerState = {
     ...opp,
     locations: nextLocs,
     hand: opp.hand.filter((c) => c.uid !== conditionCardUid),
-    villainDiscard: [...opp.villainDiscard, devilishCard],
-    fateDiscard: [...opp.fateDiscard, { ...hero, attachedItems: [], stolenItems: [] }],
+    villainDiscard: [...opp.villainDiscard, devilishCard, ...disc.villainCards],
+    fateDiscard: [...opp.fateDiscard, ...disc.fateCards],
   };
   const cardsPlayed = [...state.stats.cardsPlayed];
   cardsPlayed[playerIndex] += 1;
@@ -27456,11 +28007,11 @@ export function resolvePeteMischiefRecover(
   recoverCardUid: string
 ): GameState {
   if (!state.pending || state.pending.type !== 'pete_mischief_recover') return state;
-  const { playerIndex, conditionCardUid } = state.pending;
+  const { playerIndex, conditionCardUid, resumePending } = state.pending;
   const player = state.players[playerIndex];
   const condCard = player.hand.find((c) => c.uid === conditionCardUid);
   const recIdx = player.villainDiscard.findIndex((c) => c.uid === recoverCardUid);
-  if (recIdx < 0) return { ...state, pending: null };
+  if (recIdx < 0) return { ...state, pending: resumePending ?? null };
 
   const disc = [...player.villainDiscard];
   const [recCard] = disc.splice(recIdx, 1);
@@ -27482,7 +28033,7 @@ export function resolvePeteMischiefRecover(
     {
       ...state,
       players,
-      pending: null,
+      pending: resumePending ?? null,
       stats: { ...state.stats, cardsPlayed },
     },
     playerIndex,
@@ -28320,7 +28871,7 @@ export function resolveHkCauldronStartDiscard(
   const updated: PlayerState = {
     ...player,
     locations,
-    villainDiscard: [...player.villainDiscard, { ...ally, attachedItems: [] }],
+    villainDiscard: [...player.villainDiscard, ...collectAllyDiscardCards(ally)],
   };
   return appendLog(
     {
@@ -28536,7 +29087,8 @@ export function resolveHkPigKeeper(
   loc.heroes = loc.heroes.filter((h) => h.uid !== choice.heroUid);
   let nextCauldronState = player.cauldronState;
   let fateDeck = [...player.fateDeck];
-  let fateDiscard = [...player.fateDiscard];
+  const fateDiscard = [...player.fateDiscard, ...(hero.attachedItems ?? [])];
+  const villainDiscard = [...player.villainDiscard, ...(hero.stolenItems ?? [])];
   let nextSeed = state.rngSeed;
   const cleanHero = { ...hero, attachedItems: [], stolenItems: [] };
   if (hero.effectKey === 'hk_gurgi') {
@@ -28554,6 +29106,7 @@ export function resolveHkPigKeeper(
     locations,
     fateDeck,
     fateDiscard,
+    villainDiscard,
     cauldronState: nextCauldronState,
   };
   return checkOpponentConditionTriggers(
@@ -29086,11 +29639,9 @@ export function resolveLtThiefPick(
     fateItems: l.fateItems ? [...l.fateItems] : [],
   }));
   locations[locIdx].heroes = locations[locIdx].heroes.filter((h) => h.uid !== heroUid);
+  const disc = collectHeroDiscardPiles(hero);
   const fDeck = [...player.fateDeck];
-  const fDisc = [
-    ...player.fateDiscard,
-    { ...hero, trapped: false, attachedItems: [], stolenItems: [] },
-  ];
+  const fDisc = [...player.fateDiscard, ...disc.fateCards];
   let slipNote = '';
   if (hero.effectKey === 'lt_ball_gown_cinderella') {
     const slips = summonLtGlassSlippers(locations, fDeck, fDisc);
@@ -29104,6 +29655,7 @@ export function resolveLtThiefPick(
         locations,
         fateDeck: fDeck,
         fateDiscard: fDisc,
+        villainDiscard: [...player.villainDiscard, ...disc.villainCards],
       }),
       pending: null,
     },

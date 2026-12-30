@@ -34,6 +34,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/portrait.webp',
     shere_khan: '/assets/villains/shere_khan/board/portrait.webp',
     tamatoa: '/assets/villains/tamatoa/board/portrait.webp',
+    torta_evil_twin: '/assets/aistudio/1798646831960_c06646de.jpg',
   } as Record<VillainId, string>,
   realmMurals: {
     prince_john: '/assets/villains/prince_john/board/mural.jpg',
@@ -65,6 +66,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/realm.webp',
     shere_khan: '/assets/villains/shere_khan/board/realm.webp',
     tamatoa: '/assets/villains/tamatoa/board/realm.webp',
+    torta_evil_twin: '/assets/aistudio/1798646825041_877c7ccf.jpg',
   } as Record<VillainId, string>,
   officialBoards: {
     prince_john: '/assets/villains/prince_john/board/realm.webp',
@@ -96,6 +98,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/realm.webp',
     shere_khan: '/assets/villains/shere_khan/board/realm.webp',
     tamatoa: '/assets/villains/tamatoa/board/realm.webp',
+    torta_evil_twin: '/assets/aistudio/1798646825041_877c7ccf.jpg',
   } as Partial<Record<VillainId, string>>,
   movers: {
     prince_john: '/assets/villains/prince_john/board/mover.webp',
@@ -127,6 +130,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/mover.webp',
     shere_khan: '/assets/villains/shere_khan/board/mover.webp',
     tamatoa: '/assets/villains/tamatoa/board/mover.webp',
+    torta_evil_twin: '/assets/aistudio/1798646837035_ef86bbb2.jpg',
   } as Partial<Record<VillainId, string>>,
   cardArt: {
     villainRelics: '/assets/ui/card_art_villain_relics.jpg',
@@ -162,6 +166,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/villain_back.webp',
     shere_khan: '/assets/villains/shere_khan/board/villain_back.webp',
     tamatoa: '/assets/villains/tamatoa/board/villain_back.webp',
+    torta_evil_twin: '/assets/aistudio/1798646846760_a6d8e778.jpg',
   } as Record<VillainId, string>,
   fateCardBacks: {
     prince_john: '/assets/villains/prince_john/board/fate_back.webp',
@@ -193,6 +198,7 @@ export const ASSETS = {
     sanderson_sisters: '/assets/villains/sanderson_sisters/board/fate_back.webp',
     shere_khan: '/assets/villains/shere_khan/board/fate_back.webp',
     tamatoa: '/assets/villains/tamatoa/board/fate_back.webp',
+    torta_evil_twin: '/assets/aistudio/1798646842354_809d5fb7.jpg',
   } as Partial<Record<VillainId, string>>,
   merlinCardBack: '/assets/villains/madam_mim/board/merlin_back.webp',
   mauiCardBack: '/assets/villains/tamatoa/board/maui_back.webp',
@@ -1071,6 +1077,31 @@ export const ASSETS = {
     tm_m_shark_head_maui: '/assets/villains/tamatoa/tokens/tm_m_shark_head_maui.webp',
     tm_m_shark_maui: '/assets/villains/tamatoa/tokens/tm_m_shark_maui.webp',
     tm_m_shark_tail_maui: '/assets/villains/tamatoa/tokens/tm_m_shark_tail_maui.webp',
+    // Torta's Evil Twin — Villain Deck (12 unique custom cards)
+    tet_baby_robot_waffle: '/assets/aistudio/1798646465793_885ff07e.jpg',
+    tet_robot_cake: '/assets/aistudio/1798646469632_71bf726e.jpg',
+    tet_robot_pancake: '/assets/aistudio/1798646457988_908bd31b.jpg',
+    tet_strawberry_robot_cake: '/assets/aistudio/1798646489870_e13d9a37.jpg',
+    tet_mass_production: '/assets/aistudio/1798646401765_6346640b.jpg',
+    tet_force_field: '/assets/aistudio/1798646443692_9953c678.jpg',
+    tet_its_a_trap: '/assets/aistudio/1798646433750_37393bf9.jpg',
+    tet_forced_teleportation: '/assets/aistudio/1798646427531_672e0e4e.jpg',
+    tet_no_one_will_notice: '/assets/aistudio/1798646452711_18c9d203.jpg',
+    tet_artificial_bridge: '/assets/aistudio/1798646439150_5a7615c7.jpg',
+    tet_torta_bebe_cries: '/assets/aistudio/1798646420674_e88ffb36.jpg',
+    tet_guardians_reinforcements: '/assets/aistudio/1798646413641_30382082.jpg',
+    // Torta's Evil Twin — Fate Deck (11 unique custom cards)
+    tet_f_torta: '/assets/aistudio/1798646809641_f49d70cb.jpg',
+    tet_f_panqueca: '/assets/aistudio/1798646803863_409d8192.jpg',
+    tet_f_waffle: '/assets/aistudio/1798646799038_6046f836.jpg',
+    tet_f_torta_de_fresa: '/assets/aistudio/1798646794105_d90d70be.jpg',
+    tet_f_torta_bebe: '/assets/aistudio/1798646786377_8a23b8ee.jpg',
+    tet_f_pan_canilla: '/assets/aistudio/1798646765811_7e610cbd.jpg',
+    tet_f_thats_not_my_baby: '/assets/aistudio/1798646779617_c7041047.jpg',
+    tet_f_torta_is_here: '/assets/aistudio/1798646777781_086dd8ab.jpg',
+    tet_f_bridge_of_dreams: '/assets/aistudio/1798646764955_268b6936.jpg',
+    tet_f_production_sabotage: '/assets/aistudio/1798646760552_dbf1afdd.jpg',
+    tet_f_shield: '/assets/aistudio/1798646758687_b9bfdd01.jpg',
   } as Record<string, string>,
 };
 
@@ -1276,7 +1307,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         description:
           'Al jugarlo, vincúlalo a un Aliado. Ese Aliado gana +1 de Fuerza. Cuando ese Aliado vaya a ser descartado, descarta este Objeto en su lugar.',
-        copies: 3,
+        copies: 2,
         attachToAlly: true,
         effectKey: 'bow_and_arrows',
       },
@@ -1296,7 +1327,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 0,
         description: 'Gana 1 de Poder por cada Héroe en tu Reino.',
-        copies: 2,
+        copies: 3,
         effectKey: 'beautiful_lovely_taxes',
       },
       {
@@ -1305,7 +1336,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 2,
         description: 'Mueve un Héroe a La Cárcel.',
-        copies: 2,
+        copies: 3,
         effectKey: 'imprison_hero',
       },
       {
@@ -1315,7 +1346,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 2,
         description:
           'Realiza una acción de Vencer, pero no descartes a los Aliados usados para derrotar al Héroe.',
-        copies: 2,
+        copies: 1,
         effectKey: 'intimidation_vanquish',
       },
       {
@@ -1541,7 +1572,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 3,
         description:
           'Los Héroes en esta locación obtienen -2 de Fuerza. Descarta esta Maldición cuando se juegue un Aliado en esta locación.',
-        copies: 3,
+        copies: 2,
         requiresLocation: true,
         effectKey: 'curse_dreamless_sleep',
       },
@@ -1629,7 +1660,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 3,
         description:
           'Derrota a un Héroe con Fuerza 3 o menos. Si una acción de Destino te elige como objetivo antes de tu próximo turno, gana 3 de Poder.',
-        copies: 2,
+        copies: 3,
         effectKey: 'dragon_form',
       },
       {
@@ -1727,7 +1758,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         strength: 3,
         description:
           'Al realizar una acción de Vencer para derrotar a los Guardias, deben usarse al menos dos Aliados.',
-        copies: 1,
+        copies: 3,
         effectKey: 'guards_two_allies',
       },
       {
@@ -1753,7 +1784,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Eres Tú el Príncipe Azul',
         type: 'effect',
         description: 'Descarta una Maldición de una locación del Reino de Maléfica que tenga un Héroe.',
-        copies: 4,
+        copies: 2,
         effectKey: 'once_upon_a_dream_discard_curse',
       },
     ],
@@ -1881,7 +1912,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 3,
         strength: 4,
         description: 'Sin habilidad adicional.',
-        copies: 3,
+        copies: 2,
         requiresLocation: true,
       },
       {
@@ -1900,7 +1931,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         cost: 1,
         description: 'Al jugarlo, vincúlalo a un Aliado. Ese Aliado obtiene +2 de Fuerza.',
-        copies: 3,
+        copies: 2,
         attachToAlly: true,
         effectKey: 'cutlass_attach',
       },
@@ -1930,7 +1961,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         cost: 2,
         description: 'Esta locación gana la acción: Mover un Héroe.',
-        copies: 2,
+        copies: 1,
         requiresLocation: true,
         effectKey: 'grant_action_move_hero',
       },
@@ -1951,7 +1982,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         description:
           'Mira las 2 primeras cartas de tu mazo de Destino. Descarta ambas cartas o devuélvelas a la parte superior en el orden que prefieras.',
-        copies: 2,
+        copies: 3,
         effectKey: 'give_them_a_scare',
       },
       {
@@ -1961,7 +1992,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 0,
         description:
           'Gana 2 de Poder. Revela cartas de tu mazo de Destino hasta revelar un Héroe. Juega ese Héroe y descarta el resto.',
-        copies: 2,
+        copies: 3,
         effectKey: 'worthy_opponent',
       },
       {
@@ -1971,7 +2002,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 0,
         description:
           'Condición: Durante su turno, si otro jugador tiene un Aliado con Fuerza 4 o más en su Reino, puedes jugar Astucia. Juega un Aliado de tu mano gratis.',
-        copies: 1,
+        copies: 2,
         effectKey: 'condition_cunning',
       },
       {
@@ -2013,7 +2044,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         strength: 4,
         description:
           'Al realizar una acción de Vencer para derrotar a los Niños Perdidos, deben usarse al menos dos Aliados.',
-        copies: 1,
+        copies: 2,
         effectKey: 'lost_boys_two_allies',
       },
       {
@@ -2077,7 +2108,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Dolor de Cabeza',
         type: 'effect',
         description: 'Descarta un Objeto del Reino del Capitán Garfio.',
-        copies: 3,
+        copies: 2,
         effectKey: 'splitting_headache_discard_item',
       },
     ],
@@ -2246,7 +2277,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         cost: 1,
         description: 'Activar: Gana 1 de Poder por cada Arco en tu Reino.',
-        copies: 2,
+        copies: 1,
         requiresLocation: true,
         activatable: true,
         activateCost: 0,
@@ -2277,7 +2308,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 3,
         description: 'Derrota a un Héroe con Fuerza de 4 o menos.',
-        copies: 2,
+        copies: 3,
         effectKey: 'off_with_heads',
       },
       {
@@ -2421,7 +2452,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         description:
           'Si Alicia está en el Reino de la Reina de Corazones, descarta un Aliado de su locación. De lo contrario, busca a Alicia y juégala.',
-        copies: 2,
+        copies: 1,
         effectKey: 'down_the_rabbit_hole',
       },
       {
@@ -2430,7 +2461,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         description:
           'Elige y juega un Héroe con Fuerza de 3 o menos de la pila de descartes de Destino de la Reina de Corazones.',
-        copies: 1,
+        copies: 2,
         effectKey: 'im_late_revive_hero',
       },
     ],
@@ -2547,7 +2578,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         description:
           'Activar (0 Poder): Los Héroes en esta locación reciben -2 de Fuerza hasta el final de tu turno.',
-        copies: 1,
+        copies: 2,
         requiresLocation: true,
         activatable: true,
         activateCost: 0,
@@ -2607,7 +2638,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         strength: 2,
         description: 'Sin habilidad adicional.',
-        copies: 4,
+        copies: 3,
         requiresLocation: true,
       },
       {
@@ -2751,7 +2782,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Deseo',
         type: 'item',
         description: 'Al jugarlo, vincúlalo a un Héroe. Ese Héroe obtiene +2 de Fuerza.',
-        copies: 2,
+        copies: 3,
         effectKey: 'wish_attach',
       },
       {
@@ -2775,7 +2806,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Traición',
         type: 'effect',
         description: 'Jafar pierde hasta 2 de Poder.',
-        copies: 2,
+        copies: 1,
         effectKey: 'treachery_lose_power_2',
       },
     ],
@@ -3146,7 +3177,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     id: 'hades',
     name: 'Hades',
     title: 'Señor del Inframundo',
-    objectiveShort: 'Comienza tu turno con tres Titanes en el Monte Olimpo',
+    objectiveShort: 'Comienza tu turno con 3 Titanes sin atrapar en el Monte Olimpo',
     objectiveDetail:
       'Invoca Titanes en El Inframundo, hazlos marchar a través de Tebas y Los Jardines hasta el Monte Olimpo, libéralos si los atrapan y comienza tu turno con 3 Titanes sin atrapar en el Monte Olimpo.',
     strategyTips: [
@@ -3336,7 +3367,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 3,
         description:
           'Una vez por turno, si Hades está en esta locación, puedes mover a Hades y al Carruaje a cualquier locación y realizar una acción disponible allí (no puede ser Destino).',
-        copies: 2,
+        copies: 1,
         requiresLocation: true,
         effectKey: 'chariot_ride',
       },
@@ -3347,7 +3378,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 2,
         description:
           'Al jugarla, vincúlala a un Héroe. Los Titanes usados para derrotar a ese Héroe no son descartados.',
-        copies: 2,
+        copies: 3,
         effectKey: 'mortality_potion',
       },
       {
@@ -3356,7 +3387,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 1,
         description: 'Elige un Héroe. Ese Héroe recibe -2 de Fuerza hasta el final de tu turno.',
-        copies: 3,
+        copies: 2,
         effectKey: 'achilles_heel',
       },
       {
@@ -3397,7 +3428,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         variableCost: true,
         description:
           'Libera uno o más Titanes atrapados en tu Reino. El coste de jugar Alineación Planetaria es igual al número de Titanes que liberes.',
-        copies: 2,
+        copies: 3,
         effectKey: 'planets_align',
       },
       {
@@ -3603,7 +3634,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 0,
         description:
           'Elige un Héroe en la locación de la Reina Malvada. Paga Veneno igual a la Fuerza del Héroe para derrotarlo.',
-        copies: 4,
+        copies: 5,
         effectKey: 'take_a_bite',
       },
       {
@@ -3613,7 +3644,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 0,
         description:
           'En este turno, puedes realizar acciones que estén cubiertas por un Héroe en tu locación.',
-        copies: 2,
+        copies: 3,
         effectKey: 'ill_fix_ya',
       },
       {
@@ -3623,7 +3654,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 2,
         description:
           'Elige un Objeto o Ingrediente de tu mazo o pila de descartes y ponlo en tu mano. Luego baraja tu mazo.',
-        copies: 3,
+        copies: 2,
         effectKey: 'black_magic',
       },
       {
@@ -3736,7 +3767,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         strength: 4,
         description:
           'Los Héroes en la locación del Cazador reciben -1 de Fuerza. Activar (0 Poder): Mueve al Cazador a cualquier locación desbloqueada.',
-        copies: 2,
+        copies: 1,
         requiresLocation: true,
         activatable: true,
         activateCost: 0,
@@ -3853,7 +3884,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         description:
           'Al jugarlo, vincúlalo a un Héroe. Cada vez que la Reina Malvada se mueva a esta locación, pierde inmediatamente 1 de Veneno.',
-        copies: 2,
+        copies: 1,
         effectKey: 'wishing_well_attach',
       },
       {
@@ -3871,7 +3902,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         description:
           'La Reina Malvada pierde 1 de Veneno. Elige un Héroe de su pila de descartes de Destino y ponlo en la cima de su mazo de Destino.',
-        copies: 1,
+        copies: 2,
         effectKey: 'loves_first_kiss',
       },
     ],
@@ -4227,7 +4258,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     id: 'ratigan',
     name: 'Ratigan',
     title: 'La Mente Superior',
-    objectiveShort: 'La Reina Robot en Palacio de Buckingham (o vencer a Basil)',
+    objectiveShort: 'Comienza tu turno con La Reina Robot en el Palacio de Buckingham (o vence a Basil si es descartada)',
     objectiveDetail:
       'Comienza tu turno con La Reina Robot en el Palacio de Buckingham (y sin La Reina Ratón allí). Si La Reina Robot es descartada de tu Reino, tu Objetivo se voltea para siempre a «La Rata»: vence a Basil.',
     strategyTips: [
@@ -7039,7 +7070,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'item',
         cost: 3,
         description: 'Esta locación gana el icono de Activar.',
-        copies: 4,
+        copies: 5,
         requiresLocation: true,
         effectKey: 'hk_ancient_soldiers',
       },
@@ -7051,7 +7082,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         strength: 6,
         description:
           'Solo puede jugarse cuando El Poder del Caldero Negro esté boca arriba. No se descarta al usarse en una acción de Vencer.',
-        copies: 4,
+        copies: 5,
         requiresLocation: true,
         effectKey: 'hk_cauldron_born',
       },
@@ -7074,7 +7105,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         cost: 1,
         strength: 1,
         description: 'Gana +1 de Fuerza si está en una locación con otro Aliado.',
-        copies: 3,
+        copies: 1,
         requiresLocation: true,
         effectKey: 'hk_guard_dog',
       },
@@ -7106,7 +7137,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 1,
         description: 'Roba tres cartas.',
-        copies: 2,
+        copies: 1,
         effectKey: 'hk_captured',
       },
       {
@@ -7115,7 +7146,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         cost: 0,
         description: 'Voltea El Caldero Negro hacia El Poder del Caldero Negro.',
-        copies: 1,
+        copies: 2,
         effectKey: 'hk_our_hour',
       },
       {
@@ -7183,7 +7214,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'hero',
         strength: 1,
         description: 'No se pueden jugar Soldados Antiguos en esta locación.',
-        copies: 2,
+        copies: 1,
         effectKey: 'hk_fair_folk',
       },
       {
@@ -7267,7 +7298,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'El Sacrificio de Gurgi',
         type: 'effect',
         description: 'Si El Poder del Caldero Negro está boca arriba, voltéalo.',
-        copies: 2,
+        copies: 1,
         effectKey: 'hk_gurgis_sacrifice',
       },
       {
@@ -7276,7 +7307,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         type: 'effect',
         description:
           'El Rey del Mal debe descartar su mano y luego robar tres cartas de su mazo de Villano.',
-        copies: 1,
+        copies: 2,
         effectKey: 'hk_believe_in_you',
       },
       {
@@ -7284,7 +7315,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         name: 'Reunidos',
         type: 'effect',
         description: 'Busca en la pila de descarte de Destino del Rey del Mal y juega un Héroe de ella.',
-        copies: 1,
+        copies: 2,
         effectKey: 'hk_reunited',
       },
     ],
@@ -7659,7 +7690,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     id: 'lotso',
     name: 'Lotso',
     title: 'El Oso Cariñoso',
-    objectiveShort: 'Ten 4 Héroes con 0 de Fuerza y a Buzz Lightyear en el Cuarto de las Orugas.',
+    objectiveShort: 'Ten a Buzz Lightyear y 4 Héroes con 0 de Fuerza en el Cuarto de las Orugas',
     objectiveDetail:
       'Reduce la Fuerza de 4 Héroes a 0 dentro del Cuarto de las Orugas mientras Buzz Lightyear (en su lado de Guardián o de Modo Demo) también está en el Cuarto de las Orugas para ganar al instante.',
     strategyTips: [
@@ -8570,7 +8601,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
         defId: 'oogie_f_set_things_right',
         name: 'Arreglar las Cosas',
         type: 'effect',
-        copies: 2,
+        copies: 1,
         effectKey: 'oogie_set_things_right',
         description:
           'Oogie Boogie debe revelar su mano. Elige una carta para retirarla del juego.',
@@ -10545,7 +10576,7 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
     title: 'El Cangrejo Brillante de Lalotai',
     objectiveShort: 'Ten el Corazón de Te Fiti y el Anzuelo de Maui en la Guarida de Tamatoa',
     objectiveDetail:
-      'Encuentra y juega el Anzuelo de Maui (de tu mazo de Villano) y recupera el Corazón de Te Fiti (oculto en tu mazo de Destino, usualmente custodiado por Moana). Ganas inmediatamente cuando ambos Objetos estén en el lado de Tamatoa (sin adjuntar a Héroes) en la Guarida de Tamatoa.',
+      'Encuentra y juega el Anzuelo de Maui (de tu mazo de Villano) y recupera el Corazón de Te Fiti (oculto en tu mazo de Destino, usualmente custodiado por Moana). Ganas al instante en cuanto ambos Objetos estén en el lado de Tamatoa (sin adjuntar a Héroes) en la Guarida de Tamatoa.',
     strategyTips: [
       'Usa Crustáceo con el Poder de la Creación para excavar el mazo de Destino en busca del Corazón de Te Fiti sin esperar a que tus oponentes te lancen Destino.',
       'Mantén el Anzuelo de Maui en juego sin adjuntar cuando sea seguro: te otorga +2 de Poder cada vez que te hacen una acción de Destino, aunque debes vigilar ¡Hora de Maui!.',
@@ -10945,6 +10976,305 @@ export const VILLAINS: Record<VillainId, VillainDef> = {
       },
     ],
   },
+  torta_evil_twin: {
+    id: 'torta_evil_twin',
+    name: "Torta's Evil Twin",
+    title: 'Reemplaza Dulces con Robots',
+    objectiveShort: 'Vencer 3 Héroes Dulces y tener 3 Robots en el Cuarto de Laura',
+    objectiveDetail:
+      'Reemplaza los dulces con robots: vence a 3 Héroes Dulces con Aliados Robot y ten 3 Aliados Robot en el Cuarto de Laura (victoria inmediata).',
+    strategyTips: [
+      'Agrupa tus Aliados Robot en la misma locación: Baby Robot Waffle y Robot Cake ganan Fuerza extra junto a otros Robots.',
+      'Usa Force Field para vencer Héroes Dulces sin descartar tus Robots, y Mass Production para acelerar tu despliegue.',
+      'Si Torta entra en juego impide derrotar Héroes en combate: usa It\'s a Trap para retirarla del Reino y jugar gratis a Robot Cake desde tu descarte.',
+      'Artificial Bridge of Dreams te permite mover cualquier Robot directo al Cuarto de Laura para completar los 3 Robots y ganar al instante.',
+    ],
+    portraitUrl: '/assets/aistudio/1798646831960_c06646de.jpg',
+    startingPower: 0,
+    theme: {
+      accent: '#B91C1C',
+      accentBright: '#F5C451',
+      accentMuted: '#5C1118',
+      surfaceTint: 'rgba(139, 24, 34, 0.28)',
+      borderGlow: 'rgba(245, 196, 81, 0.5)',
+    },
+    locations: [
+      {
+        id: 'tet_lauras_room',
+        name: "Laura's Room",
+        subtitle: 'Cuarto de Laura',
+        actions: [
+          { id: 'tet_lr_pow', type: 'gain_power', amount: 3, position: 'top' },
+          { id: 'tet_lr_play_top', type: 'play_card', position: 'top' },
+          { id: 'tet_lr_disc', type: 'discard', position: 'bottom' },
+          { id: 'tet_lr_play_bot', type: 'play_card', position: 'bottom' },
+        ],
+      },
+      {
+        id: 'tet_great_magic_oven',
+        name: 'The Great Magic Oven',
+        subtitle: 'El Gran Horno Mágico',
+        actions: [
+          { id: 'tet_mo_pow', type: 'gain_power', amount: 1, position: 'top' },
+          { id: 'tet_mo_fate', type: 'fate', position: 'top' },
+          { id: 'tet_mo_move', type: 'move_item_ally', position: 'bottom' },
+          { id: 'tet_mo_play', type: 'play_card', position: 'bottom' },
+        ],
+      },
+      {
+        id: 'tet_robot_factory',
+        name: 'The Robot Factory',
+        subtitle: 'La Fábrica de Robots',
+        actions: [
+          { id: 'tet_rf_play', type: 'play_card', position: 'top' },
+          { id: 'tet_rf_act', type: 'activate', position: 'top' },
+          { id: 'tet_rf_pow', type: 'gain_power', amount: 2, position: 'bottom' },
+          { id: 'tet_rf_vanq', type: 'vanquish', position: 'bottom' },
+        ],
+      },
+      {
+        id: 'tet_evil_twins_lair',
+        name: "Torta's Evil Twin's Lair",
+        subtitle: 'Guarida del Gemelo Malvado',
+        actions: [
+          { id: 'tet_el_fate', type: 'fate', position: 'top' },
+          { id: 'tet_el_move_hero', type: 'move_hero', position: 'top' },
+          { id: 'tet_el_play', type: 'play_card', position: 'bottom' },
+          { id: 'tet_el_act', type: 'activate', position: 'bottom' },
+        ],
+      },
+    ],
+    villainDeck: [
+      {
+        defId: 'tet_baby_robot_waffle',
+        name: 'Baby Robot Waffle',
+        type: 'ally',
+        cost: 1,
+        strength: 2,
+        copies: 4,
+        requiresLocation: true,
+        effectKey: 'tet_baby_robot_waffle',
+        description:
+          'Baby Robot Waffle obtiene +1 de Fuerza por cada otro Aliado Robot en su locación.',
+      },
+      {
+        defId: 'tet_robot_cake',
+        name: 'Robot Cake',
+        type: 'ally',
+        cost: 2,
+        strength: 3,
+        copies: 4,
+        requiresLocation: true,
+        effectKey: 'tet_robot_cake',
+        description:
+          'Cuando juegues a Robot Cake, puedes ganar 1 de Poder. Robot Cake obtiene +1 de Fuerza cuando está en una locación con otro Aliado Robot.',
+      },
+      {
+        defId: 'tet_robot_pancake',
+        name: 'Robot Pancake',
+        type: 'ally',
+        cost: 2,
+        strength: 3,
+        copies: 3,
+        requiresLocation: true,
+        effectKey: 'tet_robot_pancake',
+        description:
+          'Cuando Robot Pancake sea usado en una acción de Vencer, puedes ganar 1 de Poder.',
+      },
+      {
+        defId: 'tet_strawberry_robot_cake',
+        name: 'Strawberry Robot Cake',
+        type: 'ally',
+        cost: 2,
+        strength: 3,
+        copies: 2,
+        requiresLocation: true,
+        effectKey: 'tet_strawberry_robot_cake',
+        description:
+          'Cuando Strawberry Robot Cake sea usado en una acción de Vencer, los Aliados Robot en su locación obtienen +1 de Fuerza.',
+      },
+      {
+        defId: 'tet_mass_production',
+        name: 'Mass Production',
+        type: 'item',
+        cost: 3,
+        copies: 3,
+        requiresLocation: true,
+        effectKey: 'tet_mass_production',
+        description: 'Esta locación gana una acción adicional de Jugar una Carta.',
+      },
+      {
+        defId: 'tet_force_field',
+        name: 'Force Field',
+        type: 'item',
+        cost: 2,
+        copies: 2,
+        requiresLocation: true,
+        effectKey: 'tet_force_field',
+        description:
+          'Cuando un Aliado en esta locación sea usado en una acción de Vencer, no descartes a ese Aliado.',
+      },
+      {
+        defId: 'tet_its_a_trap',
+        name: "It's a Trap",
+        type: 'effect',
+        cost: 2,
+        copies: 3,
+        effectKey: 'tet_its_a_trap',
+        description:
+          'Retira un Héroe Dulce de tu Reino. Juega su contraparte Robot desde tu pila de descarte gratis.',
+      },
+      {
+        defId: 'tet_forced_teleportation',
+        name: 'Forced Teleportation',
+        type: 'effect',
+        cost: 1,
+        copies: 3,
+        effectKey: 'tet_forced_teleportation',
+        description: "Invoca a un Héroe Dulce directamente en Torta's Evil Twin's Lair.",
+      },
+      {
+        defId: 'tet_no_one_will_notice',
+        name: 'No One Will Notice the Difference',
+        type: 'effect',
+        cost: 1,
+        copies: 3,
+        effectKey: 'tet_no_one_will_notice',
+        description: 'Elige cualquier Héroe en tu Reino y reduce su Fuerza en 1.',
+      },
+      {
+        defId: 'tet_artificial_bridge',
+        name: 'Artificial Bridge of Dreams',
+        type: 'effect',
+        cost: 1,
+        copies: 2,
+        effectKey: 'tet_artificial_bridge',
+        description: "Mueve un Aliado desde cualquier locación hasta Laura's Room.",
+      },
+      {
+        defId: 'tet_torta_bebe_cries',
+        name: 'Torta Bebé Cries',
+        type: 'effect',
+        cost: 1,
+        copies: 1,
+        effectKey: 'tet_torta_bebe_cries',
+        description: "Invoca un Héroe en Laura's Room para consolarla.",
+      },
+      {
+        defId: 'tet_guardians_reinforcements',
+        name: "Guardians' Reinforcements",
+        type: 'effect',
+        cost: 2,
+        copies: 1,
+        effectKey: 'tet_guardians_reinforcements',
+        description:
+          'Si una locación tiene un Héroe y al menos un Aliado, descarta un Aliado en esa locación para invocar un Héroe allí.',
+      },
+    ],
+    fateDeck: [
+      {
+        defId: 'tet_f_torta',
+        name: 'Torta',
+        type: 'hero',
+        strength: 6,
+        copies: 1,
+        effectKey: 'tet_f_torta',
+        description:
+          'Cuando Torta entra en juego, puedes descartar un Aliado de su locación. Mientras Torta esté en juego, ningún Héroe puede ser derrotado.',
+      },
+      {
+        defId: 'tet_f_panqueca',
+        name: 'Panqueca',
+        type: 'hero',
+        strength: 4,
+        copies: 1,
+        effectKey: 'tet_f_panqueca',
+        description:
+          'Cuando Panqueca entra en juego, puedes descartar un Aliado de su locación. No se pueden jugar Aliados en la locación de Panqueca.',
+      },
+      {
+        defId: 'tet_f_waffle',
+        name: 'Waffle',
+        type: 'hero',
+        strength: 2,
+        copies: 1,
+        effectKey: 'tet_f_waffle',
+        description:
+          'Cuando Waffle entra en juego, puedes descartar un Aliado de su locación. Mientras Waffle esté en juego, los Héroes en su locación obtienen +1 de Fuerza.',
+      },
+      {
+        defId: 'tet_f_torta_de_fresa',
+        name: 'Torta de Fresa',
+        type: 'hero',
+        strength: 4,
+        copies: 1,
+        effectKey: 'tet_f_torta_de_fresa',
+        description:
+          'Cuando Torta de Fresa entra en juego, puedes descartar un Aliado de su locación. Mientras Torta de Fresa esté en juego, los Aliados en su locación tienen -1 de Fuerza.',
+      },
+      {
+        defId: 'tet_f_torta_bebe',
+        name: 'Torta Bebé',
+        type: 'hero',
+        strength: 99,
+        copies: 1,
+        effectKey: 'tet_f_torta_bebe',
+        description:
+          'Cuando Torta Bebé entra en juego, puedes descartar un Aliado de su locación. Torta Bebé es invencible y no puede ser derrotada (Fuerza ∞).',
+      },
+      {
+        defId: 'tet_f_pan_canilla',
+        name: 'Pan Canilla',
+        type: 'hero',
+        strength: 3,
+        copies: 1,
+        effectKey: 'tet_f_pan_canilla',
+        description: 'Derrotar a Pan Canilla no cuenta para el Objetivo.',
+      },
+      {
+        defId: 'tet_f_thats_not_my_baby',
+        name: "That's Not My Baby",
+        type: 'effect',
+        copies: 2,
+        effectKey: 'tet_f_thats_not_my_baby',
+        description: 'Descarta un Aliado de cualquier locación.',
+      },
+      {
+        defId: 'tet_f_torta_is_here',
+        name: 'Torta Is Here',
+        type: 'effect',
+        copies: 1,
+        effectKey: 'tet_f_torta_is_here',
+        description:
+          'Descarta todos los Aliados de una locación y mueve a Torta hacia esa locación desde donde esté.',
+      },
+      {
+        defId: 'tet_f_bridge_of_dreams',
+        name: 'Bridge of Dreams',
+        type: 'effect',
+        copies: 2,
+        effectKey: 'tet_f_bridge_of_dreams',
+        description:
+          'Recupera un Héroe de la pila de descarte de Destino y juégalo. Reduce en 1 el progreso del Objetivo de Torta\'s Evil Twin.',
+      },
+      {
+        defId: 'tet_f_production_sabotage',
+        name: 'Production Sabotage',
+        type: 'effect',
+        copies: 2,
+        effectKey: 'tet_f_production_sabotage',
+        description: "Torta's Evil Twin no puede jugar Aliados durante su próximo turno.",
+      },
+      {
+        defId: 'tet_f_shield',
+        name: 'Shield',
+        type: 'item',
+        copies: 2,
+        effectKey: 'tet_f_shield',
+        description: 'Adjunta Shield a un Héroe. Ese Héroe obtiene +1 de Fuerza.',
+      },
+    ],
+  },
 };
 
 export const VILLAIN_LIST: VillainDef[] = [
@@ -10977,6 +11307,7 @@ export const VILLAIN_LIST: VillainDef[] = [
   VILLAINS.sanderson_sisters,
   VILLAINS.shere_khan,
   VILLAINS.tamatoa,
+  VILLAINS.torta_evil_twin,
 ];
 
 export const ACTION_META: Record<

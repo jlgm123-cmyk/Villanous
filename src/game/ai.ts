@@ -2,10 +2,14 @@ import {
   canBrewPoison,
   canMoveAllyCard,
   canMoveHeroCard,
+  canNewVillainPlayCardAtLocation,
   canPlayCard,
+  canFuryShrinkHero,
   canPlayHeroToLocation,
   canShrinkOrNormalizeHero,
   canTargetHeroForVanquish,
+  isHeroEligibleForFateAttachment,
+  getNewVillainVanquishBonus,
   canUseCane,
   canUseChariot,
   canUseRavenPreMove,
@@ -58,6 +62,7 @@ import {
   isBindingContractCard,
   isHeroProtectedByDisguise,
   isLocationBlockedForCurse,
+  isPlayerProtectedByFateToken,
   isRavenActionUsable,
   isRuleNewOrleansInFortunePile,
   moveVillain,
@@ -375,7 +380,8 @@ function chooseBestLocationForAi(state: GameState, player: PlayerState): number 
     const isStaying = idx === player.currentLocation;
     if (loc.locked) return;
     if (!canVillainMoveToLocation(player, idx)) return;
-    if (isStaying && !(player.canStayAtCurrentLocationThisTurn && player.currentLocation >= 0)) {
+    const canStay = Boolean(player.canStayAtCurrentLocationThisTurn || player.tmCanStayThisTurn);
+    if (isStaying && !(canStay && player.currentLocation >= 0)) {
       return;
     }
 
@@ -1289,11 +1295,53 @@ function chooseBestCardToPlay(
         const heroLoc = player.locations.findIndex((l) => !l.locked && l.heroes.length > 0);
         targetLoc = heroLoc >= 0 ? heroLoc : 2;
         score = 20;
+      } else if (player.villainId === 'torta_evil_twin') {
+        const validAllyLocs = unlockedIndices.filter((idx) =>
+          canNewVillainPlayCardAtLocation(player, card, idx)
+        );
+        if (validAllyLocs.length === 0) continue;
+        const heroLoc = validAllyLocs.find((idx) =>
+          player.locations[idx].heroes.some((h) => h.defId !== 'tet_f_torta_bebe' && h.defId !== 'tet_f_torta')
+        );
+        const lauraRobots = player.locations[0]?.allies.length ?? 0;
+        if (heroLoc !== undefined && (player.tetSweetHeroesVanquished ?? 0) < 3) {
+          targetLoc = heroLoc;
+          score = 22 + (card.strength ?? 0);
+        } else if (validAllyLocs.includes(0) && lauraRobots < 3) {
+          targetLoc = 0;
+          score = 24 + (card.strength ?? 0);
+        } else {
+          targetLoc = validAllyLocs[0];
+          score = 16 + (card.strength ?? 0);
+        }
       } else {
-        const heroLoc = player.locations.findIndex((l) => !l.locked && l.heroes.length > 0);
-        targetLoc = heroLoc >= 0 ? heroLoc : unlockedIndices[unlockedIndices.length - 1] ?? 0;
+        const validAllyLocs = unlockedIndices.filter((idx) =>
+          canNewVillainPlayCardAtLocation(player, card, idx)
+        );
+        if (validAllyLocs.length === 0) continue;
+        const heroLoc = validAllyLocs.find((idx) => player.locations[idx].heroes.length > 0);
+        targetLoc = heroLoc !== undefined ? heroLoc : validAllyLocs[validAllyLocs.length - 1] ?? 0;
         score = 11 + (card.strength ?? 0);
       }
+    } else if (card.defId === 'tet_its_a_trap') {
+      const hasTorta = player.locations.some((l) => l.heroes.some((h) => h.defId === 'tet_f_torta'));
+      score = hasTorta ? 45 : 22;
+    } else if (card.defId === 'tet_force_field') {
+      const heroLoc = unlockedIndices.find((idx) => player.locations[idx].heroes.length > 0);
+      targetLoc = heroLoc ?? 0;
+      score = 26;
+    } else if (card.defId === 'tet_mass_production') {
+      targetLoc = unlockedIndices.includes(2) ? 2 : unlockedIndices[0] ?? 0;
+      score = 23;
+    } else if (card.defId === 'tet_artificial_bridge') {
+      score = (player.locations[0]?.allies.length ?? 0) < 3 ? 25 : 10;
+    } else if (
+      card.defId === 'tet_forced_teleportation' ||
+      card.defId === 'tet_no_one_will_notice' ||
+      card.defId === 'tet_torta_bebe_cries' ||
+      card.defId === 'tet_guardians_reinforcements'
+    ) {
+      score = 18;
     } else if (
       card.effectKey === 'royal_taxes' ||
       card.effectKey === 'gain_power_3' ||
@@ -2768,7 +2816,9 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
               ? pick.targetLoc
               : Math.max(
                   0,
-                  player.locations.findIndex((l) => !l.locked)
+                  player.locations.findIndex(
+                    (l, idx) => !l.locked && canNewVillainPlayCardAtLocation(player, card, idx)
+                  )
                 );
         return resolvePlayCard(state, card.uid, targetLoc);
       }
@@ -2810,10 +2860,12 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
         const shrinkable: Array<{ uid: string; score: number }> = [];
         targetPlayer.locations.forEach((loc) => {
           loc.heroes.forEach((h) => {
-            if (!canShrinkOrNormalizeHero(h)) return;
+            const ok =
+              pending.mode === 'fury' ? canFuryShrinkHero(h) : canShrinkOrNormalizeHero(h);
+            if (!ok) return;
             let score = getHeroEffectiveStrength(loc, h, targetPlayer);
-            if (h.effectKey === 'dodo_block_wickets') score += 8;
-            if (h.effectKey === 'white_rabbit_tax') score += 6;
+            if (h.effectKey === 'dodo_block_wicket') score += 8;
+            if (h.effectKey === 'rabbit_activate_tax') score += 6;
             if (h.sizeState === 'enlarged') score += 5;
             shrinkable.push({ uid: h.uid, score });
           });
@@ -2835,8 +2887,8 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
             const effStr = getHeroEffectiveStrength(loc, h, player);
             if (effStr > 4) return;
             let score = effStr * 2;
-            if (h.effectKey === 'dodo_block_wickets') score += 12;
-            if (h.effectKey === 'white_rabbit_tax') score += 10;
+            if (h.effectKey === 'dodo_block_wicket') score += 12;
+            if (h.effectKey === 'rabbit_activate_tax') score += 10;
             if (h.effectKey === 'cheshire_cat_wickets') score += 8;
             if (!bestHero || score > bestHero.score) {
               bestHero = { locIdx, heroUid: h.uid, score };
@@ -5178,9 +5230,25 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
       }
 
       case 'fate_select_target': {
-        const leader = pickLeadingOpponent(state, player);
-        if (leader && leader.playerIndex !== player.playerIndex) {
-          return resolveFateTargetSelection(state, leader.playerIndex);
+        const eligibleOpps = state.players.filter(
+          (p) =>
+            p.playerIndex !== player.playerIndex &&
+            !isPlayerProtectedByFateToken(state, p.playerIndex)
+        );
+        const pool =
+          eligibleOpps.length > 0
+            ? eligibleOpps
+            : state.players.filter((p) => p.playerIndex !== player.playerIndex);
+        const sorted = [...pool].sort((a, b) => {
+          const pa = getObjectiveProgress(a);
+          const pb = getObjectiveProgress(b);
+          const ra = pa.target > 0 ? pa.current / pa.target : 0;
+          const rb = pb.target > 0 ? pb.current / pb.target : 0;
+          return rb - ra || b.power - a.power;
+        });
+        const targetOpp = sorted[0];
+        if (targetOpp) {
+          return resolveFateTargetSelection(state, targetOpp.playerIndex);
         }
         return { ...state, pending: null };
       }
@@ -5198,6 +5266,14 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
         const targetItems = getHookDiscardableItems(target);
 
         const scoreFateCard = (c: (typeof cards)[number]) => {
+          if (
+            (c.effectKey === 'pixie_dust_attach' || c.effectKey === 'taunt_attach') &&
+            !target.locations.some((l) =>
+              l.heroes.some((h) => isHeroEligibleForFateAttachment(target, l, h, c.effectKey))
+            )
+          ) {
+            return -5;
+          }
           if (
             (c.effectKey === 'steal_to_hero' ||
               c.effectKey === 'clever_disguise' ||
@@ -5912,10 +5988,7 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
           let bestHero: { locIdx: number; heroUid: string; str: number } | null = null;
           target.locations.forEach((loc, idx) => {
             loc.heroes.forEach((h) => {
-              if (
-                chosen.effectKey === 'sword_of_truth_attach' &&
-                (h.attachedItems ?? []).length > 0
-              ) {
+              if (!isHeroEligibleForFateAttachment(target, loc, h, chosen.effectKey)) {
                 return;
               }
               let str = getHeroEffectiveStrength(loc, h, target);
@@ -6564,6 +6637,132 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
             }
           }
           if (slots.length > 0) extras.gastonReplaceLocations = slots;
+        } else if (chosen.effectKey === 'gaston_lumiere') {
+          const unlocked = target.locations.map((l, i) => (!l.locked ? i : -1)).filter((i) => i >= 0);
+          const heroes = target.locations.flatMap((l, li) => l.heroes.map((h) => ({ li, h })));
+          const best = heroes.sort((a, b) => {
+            const ap = a.h.effectKey === 'gaston_beast' ? 50 : (a.h.strength ?? 0);
+            const bp = b.h.effectKey === 'gaston_beast' ? 50 : (b.h.strength ?? 0);
+            return bp - ap;
+          })[0];
+          if (best && unlocked.length > 1) {
+            const dest = unlocked
+              .filter((i) => i !== best.li)
+              .sort((a, b) => {
+                const as =
+                  (best.h.effectKey === 'gaston_beast' ? target.locations[a].allies.length * 25 : 0) +
+                  (target.locations[a].heroes.length === 0 ? 15 : 0) +
+                  (target.locations[a].obstacles ?? 0) * 3;
+                const bs =
+                  (best.h.effectKey === 'gaston_beast' ? target.locations[b].allies.length * 25 : 0) +
+                  (target.locations[b].heroes.length === 0 ? 15 : 0) +
+                  (target.locations[b].obstacles ?? 0) * 3;
+                return bs - as;
+              })[0];
+            if (dest !== undefined) {
+              extras.gastonLumiereMove = {
+                fromLocIdx: best.li,
+                heroUid: best.h.uid,
+                toLocIdx: dest,
+              };
+            }
+          }
+        } else if (chosen.effectKey === 'gaston_mrs_potts') {
+          const unlocked = target.locations.map((l, i) => (!l.locked ? i : -1)).filter((i) => i >= 0);
+          const moves: Array<{
+            kind: 'hero' | 'fate_item';
+            fromLocIdx: number;
+            cardUid: string;
+            toLocIdx: number;
+          }> = [];
+          const occupied = new Set(
+            target.locations.map((l, i) => (l.heroes.length > 0 ? i : -1)).filter((i) => i >= 0)
+          );
+          occupied.add(targetLoc);
+          const heroes = target.locations
+            .flatMap((l, li) => l.heroes.map((h) => ({ li, h })))
+            .sort((a, b) => {
+              const ap = a.h.effectKey === 'gaston_beast' ? 50 : (a.h.strength ?? 0);
+              const bp = b.h.effectKey === 'gaston_beast' ? 50 : (b.h.strength ?? 0);
+              return bp - ap;
+            });
+          for (const item of heroes) {
+            const dest = unlocked
+              .filter((i) => i !== item.li)
+              .sort((a, b) => {
+                const as =
+                  (item.h.effectKey === 'gaston_beast' ? target.locations[a].allies.length * 25 : 0) +
+                  (!occupied.has(a) ? 20 : 0) +
+                  (target.locations[a].obstacles ?? 0) * 3;
+                const bs =
+                  (item.h.effectKey === 'gaston_beast' ? target.locations[b].allies.length * 25 : 0) +
+                  (!occupied.has(b) ? 20 : 0) +
+                  (target.locations[b].obstacles ?? 0) * 3;
+                return bs - as;
+              })[0];
+            if (dest !== undefined && (!occupied.has(dest) || (item.h.effectKey === 'gaston_beast' && target.locations[dest].allies.length > 0))) {
+              moves.push({
+                kind: 'hero',
+                fromLocIdx: item.li,
+                cardUid: item.h.uid,
+                toLocIdx: dest,
+              });
+              occupied.add(dest);
+            }
+          }
+          if (moves.length > 0) extras.gastonMrsPottsMoves = moves;
+        } else if (chosen.effectKey === 'nala_move_hero') {
+          const unlocked = target.locations.map((l, i) => (!l.locked ? i : -1)).filter((i) => i >= 0);
+          const heroes = target.locations
+            .flatMap((l, li) => l.heroes.map((h) => ({ li, h })))
+            .sort((a, b) => (b.h.strength ?? 0) - (a.h.strength ?? 0));
+          const best = heroes[0];
+          if (best && unlocked.length > 1) {
+            const dest = unlocked
+              .filter((i) => i !== best.li)
+              .sort((a, b) => {
+                const as = (target.locations[a].heroes.length === 0 ? 15 : 0) + (a === target.currentLocation ? 8 : 0);
+                const bs = (target.locations[b].heroes.length === 0 ? 15 : 0) + (b === target.currentLocation ? 8 : 0);
+                return bs - as;
+              })[0];
+            if (dest !== undefined) {
+              extras.nalaMoveHero = { fromLocIdx: best.li, heroUid: best.h.uid, toLocIdx: dest };
+            }
+          }
+        } else if (chosen.effectKey === 'lt_sweet_nightingale') {
+          const allies = target.locations
+            .flatMap((l, li) => l.allies.map((a) => ({ li, a })))
+            .sort((a, b) => {
+              const as = (a.li === 3 ? 50 : 0) + (a.a.effectKey?.includes('ball_gown') ? 30 : 10);
+              const bs = (b.li === 3 ? 50 : 0) + (b.a.effectKey?.includes('ball_gown') ? 30 : 10);
+              return bs - as;
+            });
+          const best = allies[0];
+          if (best) {
+            const dest = target.locations
+              .map((l, i) => (!l.locked && i !== best.li ? i : -1))
+              .filter((i) => i >= 0)[0];
+            if (dest !== undefined) {
+              extras.ltSweetNightingale = { fromLocIdx: best.li, allyUid: best.a.uid, toLocIdx: dest };
+            }
+          }
+        } else if (chosen.effectKey === 'lt_bibbidi') {
+          const trapped = target.locations
+            .flatMap((l, li) => l.heroes.filter((h) => h.trapped).map((h) => ({ li, h })))
+            .sort((a, b) => (b.h.strength ?? 0) - (a.h.strength ?? 0));
+          const best = trapped[0];
+          if (best) {
+            const dest =
+              target.locations
+                .map((l, i) => (!l.locked ? i : -1))
+                .filter((i) => i >= 0)
+                .sort((a, b) => {
+                  const as = (target.locations[a].heroes.length === 0 ? 15 : 0) + (a === 3 ? 10 : 0);
+                  const bs = (target.locations[b].heroes.length === 0 ? 15 : 0) + (b === 3 ? 10 : 0);
+                  return bs - as;
+                })[0] ?? best.li;
+            extras.ltBibbidiTarget = { fromLocIdx: best.li, heroUid: best.h.uid, toLocIdx: dest };
+          }
         } else if (chosen.effectKey === 'lotso_bonnies_toys') {
           const heroWithTok = target.locations.flatMap((l, li) =>
             l.heroes
@@ -6775,13 +6974,17 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
               eligible.some(
                 (e) => e.ally.uid === picked[0] && e.ally.effectKey === 'lotso_demo_buzz'
               );
+            const getPickedStrength = () => {
+              const entries = eligible.filter((e) => picked.includes(e.ally.uid));
+              return sum + getNewVillainVanquishBonus(player, locIdx, entries);
+            };
             for (const a of eligible) {
               if (picked.includes(a.ally.uid)) continue;
-              if (sum >= req && picked.length >= minAllies && !usedOnlyDemoBuzz()) break;
+              if (getPickedStrength() >= req && picked.length >= minAllies && !usedOnlyDemoBuzz()) break;
               picked.push(a.ally.uid);
               sum += a.strength;
             }
-            if (sum >= req && picked.length >= minAllies && !usedOnlyDemoBuzz()) {
+            if (getPickedStrength() >= req && picked.length >= minAllies && !usedOnlyDemoBuzz()) {
               return resolveVanquish(state, locIdx, hero.uid, picked);
             }
           }
@@ -6881,6 +7084,23 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
       }
 
       case 'move_ally_item': {
+        // Maleficent priority: spread duplicate Curses onto adjacent uncursed locations!
+        if (player.villainId === 'maleficent') {
+          for (let i = 0; i < player.locations.length; i++) {
+            const loc = player.locations[i];
+            if (loc.locked || loc.curses.length < 2) continue;
+            const uncursedAdj = [i - 1, i + 1].find(
+              (d) =>
+                d >= 0 &&
+                d < player.locations.length &&
+                !player.locations[d].locked &&
+                player.locations[d].curses.length === 0
+            );
+            if (uncursedAdj !== undefined) {
+              return resolveMoveAllyOrItem(state, i, loc.curses[0].uid, uncursedAdj);
+            }
+          }
+        }
         // Madam Mim priority: move Mim Transformation toward its matching Merlin Transformation!
         if (player.villainId === 'madam_mim') {
           for (let i = 0; i < player.locations.length; i++) {
@@ -7232,10 +7452,22 @@ function computeNextAiStepInner(state: GameState, player: PlayerState): GameStat
     }
   }
 
-  // Step 3: Pick next useful available action at current location
-  const actions = getLocationActionStates(player, player.currentLocation).filter(
-    (a) => a.available
-  );
+  // Step 3: Pick next useful available action at current location (plus Hans adjacent actions if active)
+  const actions =
+    player.currentLocation >= 0
+      ? [
+          ...getLocationActionStates(player, player.currentLocation).filter((a) => a.available),
+          ...(player.villainId === 'prince_hans' && player.phAdjacentActionsThisTurn
+            ? [player.currentLocation - 1, player.currentLocation + 1].flatMap((adjIdx) =>
+                adjIdx >= 0 && adjIdx < player.locations.length
+                  ? getLocationActionStates(player, adjIdx).filter(
+                      (a) => a.available && a.viaHansAdjacent
+                    )
+                  : []
+              )
+            : []),
+        ]
+      : [];
 
   const priorityOrder = [
     'gain_power',

@@ -12,8 +12,10 @@ import {
   getActivatableCards,
   getEffectiveCardCost,
   getEligibleAlliesForHero,
+  canNewVillainPlayCardAtLocation,
   getHeroEffectiveStrength,
   getLocationActionStates,
+  getNewVillainVanquishBonus,
   hasAliceBlockingMove,
   hasArielBlockingMove,
   hasDodoAtLocation,
@@ -225,7 +227,11 @@ import type {
   VillainId,
 } from './game/types';
 import { ASSETS, VILLAIN_LIST } from './game/villains';
-import { OnlineRoomController, type OnlineLobbySnapshot } from './game/multiplayer';
+import {
+  normalizeRoomCode,
+  OnlineRoomController,
+  type OnlineLobbySnapshot,
+} from './game/multiplayer';
 import { sound } from './utils/sound';
 import { TitleScreen } from './components/TitleScreen';
 import { OnlineLobbyModal } from './components/OnlineLobbyModal';
@@ -261,7 +267,7 @@ function checkAutostart(): boolean {
 
 function getInitialInviteRoomCode(): string {
   if (typeof window === 'undefined') return '';
-  return new URLSearchParams(window.location.search).get('room') ?? '';
+  return normalizeRoomCode(new URLSearchParams(window.location.search).get('room') ?? '');
 }
 
 export default function App() {
@@ -346,6 +352,35 @@ export default function App() {
         onStateUpdate: (remoteState) => {
           lastRemoteStateRef.current = remoteState;
           setGame(remoteState);
+        },
+        onGuestDisconnectedInGame: (seatIndex, playerName) => {
+          setGame((prev) => {
+            if (!prev || prev.status !== 'playing') return prev;
+            const seatPlayer = prev.players[seatIndex];
+            if (!seatPlayer || seatPlayer.isAi) return prev;
+            const updatedPlayers = prev.players.map((p, idx) =>
+              idx === seatIndex
+                ? {
+                    ...p,
+                    isAi: true,
+                    name: p.name.includes('(IA)') ? p.name : `${p.name} (IA)`,
+                  }
+                : p
+            );
+            const nextLogEntry = {
+              id: `log-disconnect-${Date.now()}-${seatIndex}`,
+              turn: prev.turnNumber,
+              actorName: seatPlayer.name,
+              villainId: seatPlayer.villainId,
+              message: `${playerName} se ha desconectado. La IA toma el control de ${seatPlayer.name}.`,
+              kind: 'system' as const,
+            };
+            return {
+              ...prev,
+              players: updatedPlayers,
+              log: [...prev.log, nextLogEntry].slice(-48),
+            };
+          });
         },
       });
     }
@@ -515,17 +550,57 @@ export default function App() {
     sound.playMove();
   }, [seats, difficulty]);
 
+  const handleRestartMatch = useCallback(() => {
+    if (onlineMySeatIndex !== null) {
+      if (onlineMySeatIndex !== 0 || !onlineControllerRef.current) return;
+      const roomSeats = onlineControllerRef.current.buildSeatConfigs();
+      // Use 'ai' mode so online games never trigger local pass-and-play handoff screens
+      const freshOnlineGame = createGame(
+        roomSeats,
+        'ai',
+        onlineLobby?.difficulty ?? difficulty
+      );
+      aiStepGuardRef.current = { turnKey: '', steps: 0 };
+      setInspectedCard(null);
+      setDeckGalleryTab(null);
+      setFateSpotlight(null);
+      setShowGuide(false);
+      onlineControllerRef.current.startOnlineGame(freshOnlineGame);
+      return;
+    }
+    startNewGame();
+  }, [onlineMySeatIndex, onlineLobby?.difficulty, difficulty, startNewGame]);
+
+  const handleReturnToTitle = useCallback(() => {
+    handleLeaveOnlineRoom();
+    setShellState('title');
+    setGame(null);
+    setInspectedCard(null);
+    setDeckGalleryTab(null);
+    setFateSpotlight(null);
+    setShowGuide(false);
+  }, [handleLeaveOnlineRoom]);
+
   // Global keyboard shortcuts (Escape / P for Pause, M for Mute)
   useEffect(() => {
+    const isEditableTarget = (el: Element | null): boolean => {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      return el instanceof HTMLElement && el.isContentEditable;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      const inEditable = isEditableTarget(document.activeElement);
       if (e.key === 'm' || e.key === 'M') {
-        if (document.activeElement?.tagName === 'INPUT') return;
+        if (inEditable) return;
         const nextMuted = sound.toggleMute();
         setMuted(nextMuted);
         return;
       }
 
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if ((e.key === 'p' || e.key === 'P') && inEditable) return;
         if (inspectedCard) {
           setInspectedCard(null);
           return;
@@ -641,6 +716,10 @@ export default function App() {
             game.pending.type !== 'oogie_santa_discard' &&
             game.pending.type !== 'oogie_mayor_place_hero' &&
             game.pending.type !== 'oogie_set_things_right' &&
+            game.pending.type !== 'pete_mischief_recover' &&
+            game.pending.type !== 'pete_outrage_move' &&
+            game.pending.type !== 'be_prepared_pick' &&
+            game.pending.type !== 'yzma_cruel_irony_pick' &&
             game.pending.type !== 'villain_choice'
           ) {
             setGame((prev) => (prev ? cancelPendingInteraction(prev) : prev));
@@ -997,6 +1076,7 @@ export default function App() {
           if (loc.locked) return -1;
           if (card.type === 'curse' && isLocationBlockedForCurse(loc)) return -1;
           if (card.effectKey === 'never_land_map' && loc.id !== 'hk_skull_rock') return -1;
+          if (!canNewVillainPlayCardAtLocation(p, card, idx)) return -1;
           return idx;
         })
         .filter((i) => i >= 0);
@@ -1053,10 +1133,13 @@ export default function App() {
           loc.items.forEach((it) => {
             if (!hasArielBlockingMove(p) && !hasAliceBlockingMove(p)) validUids.add(it.uid);
           });
+          loc.curses.forEach((c) => {
+            validUids.add(c.uid);
+          });
         });
         return {
           title: 'Mover Aliado u Objeto',
-          hint: 'Toca directamente en tu tablero el Aliado u Objeto que quieres mover.',
+          hint: 'Toca directamente en tu tablero el Aliado, Objeto o Maldición que quieres mover.',
           validCardUids: validUids,
           onSelectBoardCard: (locIdx, card) => {
             setDirectMoveCard({ locIdx, uid: card.uid, name: card.name });
@@ -1146,7 +1229,9 @@ export default function App() {
           loc.heroes.forEach((h) => {
             if (!canTargetHeroForVanquish(p, h)) return;
             const allies = getEligibleAlliesForHero(p, li, h);
-            const maxStr = allies.reduce((sum, a) => sum + a.strength, 0);
+            const maxStr =
+              allies.reduce((sum, a) => sum + a.strength, 0) +
+              getNewVillainVanquishBonus(p, li, allies);
             if (maxStr >= getHeroEffectiveStrength(loc, h, p)) {
               validHeroes.add(h.uid);
             }
@@ -1176,9 +1261,10 @@ export default function App() {
         ? getEligibleAlliesForHero(p, directVanquishTarget.locIdx, targetHero)
         : [];
       const validUids = new Set(eligible.map((e) => e.ally.uid));
-      const selectedStr = eligible
-        .filter((e) => directVanquishAllies.includes(e.ally.uid))
-        .reduce((sum, e) => sum + e.strength, 0);
+      const selectedEntries = eligible.filter((e) => directVanquishAllies.includes(e.ally.uid));
+      const selectedStr =
+        selectedEntries.reduce((sum, e) => sum + e.strength, 0) +
+        getNewVillainVanquishBonus(p, directVanquishTarget.locIdx, selectedEntries);
       const ready = selectedStr >= directVanquishTarget.requiredStrength;
       return {
         title: `Vencer a ${directVanquishTarget.heroName} (Fuerza ${selectedStr}/${directVanquishTarget.requiredStrength})`,
@@ -1255,23 +1341,44 @@ export default function App() {
   })();
 
   return (
-    <div className="tabletop-shell relative min-h-screen w-full flex flex-col bg-[#110D16] text-[#F3EDE0] overflow-x-hidden">
-      {/* Subtle dark velvet tabletop background */}
+    <div className="tabletop-shell relative min-h-screen w-full flex flex-col bg-[#110D16] light:bg-[#EAE0CC] text-[#F3EDE0] light:text-[#22182C] overflow-x-hidden transition-colors duration-200">
+      {/* Atmospheric Tabletop Background (Dark Velvet vs Sunlit Linen & Oak Table) */}
       <div className="fixed inset-0 pointer-events-none select-none overflow-hidden z-0">
-        <img
-          src={ASSETS.tableVelvet}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover scale-125 opacity-25 mix-blend-luminosity"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse at 50% 35%, rgba(35,27,48,0.45) 0%, rgba(14,11,20,0.92) 85%)',
-          }}
-        />
+        {theme === 'light' ? (
+          <>
+            <img
+              src="/src/assets/images/table_light_bg_1798653997685.jpg"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center opacity-92"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 45%, rgba(252,248,238,0.16) 0%, rgba(235,222,196,0.42) 85%, rgba(214,195,160,0.58) 100%)',
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <img
+              src={ASSETS.tableVelvet}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover scale-125 opacity-25 mix-blend-luminosity"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 35%, rgba(35,27,48,0.45) 0%, rgba(14,11,20,0.92) 85%)',
+              }}
+            />
+          </>
+        )}
       </div>
 
       {/* Top Unified Perimeter HUD */}
@@ -2232,11 +2339,9 @@ export default function App() {
       {shellState === 'paused' && (
         <PauseModal
           onResume={() => setShellState('playing')}
-          onRestart={startNewGame}
-          onReturnTitle={() => {
-            setShellState('title');
-            setGame(null);
-          }}
+          onRestart={handleRestartMatch}
+          onReturnTitle={handleReturnToTitle}
+          canRestart={onlineMySeatIndex === null || onlineMySeatIndex === 0}
         />
       )}
 
@@ -2244,13 +2349,44 @@ export default function App() {
       {shellState === 'gameover' && (
         <GameOverModal
           game={game}
-          onPlayAgain={startNewGame}
-          onReturnTitle={() => {
-            setShellState('title');
-            setGame(null);
-          }}
+          onPlayAgain={handleRestartMatch}
+          onReturnTitle={handleReturnToTitle}
+          onlineMySeatIndex={onlineMySeatIndex}
+          canPlayAgain={onlineMySeatIndex === null || onlineMySeatIndex === 0}
         />
       )}
+
+      {/* Online Mid-Game Disconnection Overlay (Host Lost) */}
+      {(shellState === 'playing' || shellState === 'paused') &&
+        onlineMySeatIndex !== null &&
+        onlineLobby?.status === 'error' && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Conexión perdida con la sala"
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/85"
+          >
+            <div className="w-full max-w-md rounded-xl bg-[#1A1324] border-2 border-red-400/60 shadow-2xl p-6 text-center space-y-4">
+              <div className="text-xs font-display font-bold uppercase tracking-widest text-red-300">
+                Conexión Interrumpida
+              </div>
+              <h2 className="font-display text-xl font-bold text-[#FAF2E1]">
+                Se perdió la conexión con el anfitrión
+              </h2>
+              <p className="text-xs text-[#D5C9DD] leading-relaxed">
+                {onlineLobby.errorMessage ??
+                  'La sala en línea se ha cerrado o el anfitrión se ha desconectado.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleReturnToTitle}
+                className="w-full py-3 rounded-md font-display text-xs font-bold uppercase tracking-wider bg-[#D4A64A] text-[#140F1A] hover:bg-[#ECC46C] cursor-pointer"
+              >
+                Volver al Menú Principal
+              </button>
+            </div>
+          </div>
+        )}
     </div>
   );
 }
